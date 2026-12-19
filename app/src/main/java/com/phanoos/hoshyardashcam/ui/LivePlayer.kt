@@ -1,0 +1,211 @@
+package com.phanoos.hoshyardashcam.ui
+
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.view.TextureView
+import androidx.annotation.OptIn
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.common.VideoSize
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.DefaultLoadControl
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.rtsp.RtspMediaSource
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import com.phanoos.hoshyardashcam.cam.LiveSource
+import com.phanoos.hoshyardashcam.cam.LiveType
+import com.phanoos.hoshyardashcam.net.Net
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.withContext
+import okhttp3.Request
+import java.io.ByteArrayOutputStream
+import java.io.InputStream
+
+/** Gives the screen access to the current live frame for snapshots. */
+class FrameGrabber {
+    var grab: (() -> Bitmap?)? = null
+}
+
+sealed interface LiveState {
+    data object Loading : LiveState
+    data object Playing : LiveState
+    data class Error(val message: String) : LiveState
+}
+
+/**
+ * Plays a camera live stream. RTSP and HTTP use ExoPlayer on a TextureView (so we can grab
+ * frames); MJPEG streams are decoded frame by frame.
+ */
+@Composable
+fun LiveStreamView(
+    source: LiveSource,
+    epoch: Int,
+    forceTcp: Boolean,
+    lowLatency: Boolean,
+    muted: Boolean,
+    grabber: FrameGrabber,
+    onState: (LiveState) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Box(modifier.background(Color.Black), contentAlignment = Alignment.Center) {
+        when (source.type) {
+            LiveType.MJPEG -> MjpegView(source.url, epoch, grabber, onState)
+            else -> ExoLiveView(source, epoch, forceTcp, lowLatency, muted, grabber, onState)
+        }
+    }
+}
+
+@OptIn(UnstableApi::class)
+@Composable
+private fun ExoLiveView(
+    source: LiveSource,
+    epoch: Int,
+    forceTcp: Boolean,
+    lowLatency: Boolean,
+    muted: Boolean,
+    grabber: FrameGrabber,
+    onState: (LiveState) -> Unit,
+) {
+    val context = LocalContext.current
+    val stateCb by rememberUpdatedState(onState)
+    var ratio by remember { mutableFloatStateOf(16f / 9f) }
+    val player = remember(source.url, epoch, forceTcp, lowLatency) {
+        val load = if (lowLatency) {
+            DefaultLoadControl.Builder()
+                .setBufferDurationsMs(300, 1500, 100, 100)
+                .setPrioritizeTimeOverSizeThresholds(true)
+                .build()
+        } else DefaultLoadControl()
+        ExoPlayer.Builder(context).setLoadControl(load).build().apply {
+            val item = MediaItem.fromUri(source.url)
+            if (source.type == LiveType.RTSP) {
+                setMediaSource(
+                    RtspMediaSource.Factory()
+                        .setForceUseRtpTcp(forceTcp)
+                        .setTimeoutMs(6000)
+                        .createMediaSource(item),
+                )
+            } else {
+                setMediaSource(DefaultMediaSourceFactory(context).createMediaSource(item))
+            }
+            playWhenReady = true
+            prepare()
+        }
+    }
+    LaunchedEffect(player, muted) { player.volume = if (muted) 0f else 1f }
+
+    DisposableEffect(player) {
+        stateCb(LiveState.Loading)
+        val l = object : Player.Listener {
+            override fun onPlaybackStateChanged(s: Int) {
+                if (s == Player.STATE_READY) stateCb(LiveState.Playing)
+                if (s == Player.STATE_BUFFERING) stateCb(LiveState.Loading)
+            }
+
+            override fun onPlayerError(error: PlaybackException) {
+                stateCb(LiveState.Error(error.errorCodeName + (error.cause?.message?.let { ": $it" } ?: "")))
+            }
+
+            override fun onVideoSizeChanged(v: VideoSize) {
+                if (v.width > 0 && v.height > 0) ratio = v.width * v.pixelWidthHeightRatio / v.height
+            }
+        }
+        player.addListener(l)
+        onDispose {
+            player.removeListener(l)
+            player.release()
+            grabber.grab = null
+        }
+    }
+
+    AndroidView(
+        factory = { ctx -> TextureView(ctx) },
+        update = { tv ->
+            player.setVideoTextureView(tv)
+            grabber.grab = { tv.bitmap }
+        },
+        modifier = Modifier.aspectRatio(ratio),
+    )
+}
+
+@Composable
+private fun MjpegView(url: String, epoch: Int, grabber: FrameGrabber, onState: (LiveState) -> Unit) {
+    var frame by remember { mutableStateOf<Bitmap?>(null) }
+    val stateCb by rememberUpdatedState(onState)
+    LaunchedEffect(url, epoch) {
+        stateCb(LiveState.Loading)
+        grabber.grab = { frame?.copy(Bitmap.Config.ARGB_8888, false) }
+        try {
+            withContext(Dispatchers.IO) {
+                val req = Request.Builder().url(url).build()
+                Net.streamClient.newCall(req).execute().use { resp ->
+                    if (!resp.isSuccessful) throw IllegalStateException("HTTP ${resp.code}")
+                    val input = resp.body!!.byteStream().buffered(64 * 1024)
+                    var first = true
+                    while (isActive) {
+                        val jpg = readJpeg(input) ?: break
+                        val bmp = BitmapFactory.decodeByteArray(jpg, 0, jpg.size) ?: continue
+                        frame = bmp
+                        if (first) {
+                            first = false
+                            withContext(Dispatchers.Main) { stateCb(LiveState.Playing) }
+                        }
+                    }
+                }
+            }
+            stateCb(LiveState.Error("stream ended"))
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            stateCb(LiveState.Error(e.message ?: e.toString()))
+        }
+    }
+    frame?.let {
+        Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+    }
+}
+
+/** Reads the next JPEG (FFD8 ... FFD9) from a multipart MJPEG stream. */
+private fun readJpeg(input: InputStream): ByteArray? {
+    var prev = -1
+    while (true) {
+        val b = input.read()
+        if (b < 0) return null
+        if (prev == 0xFF && b == 0xD8) break
+        prev = b
+    }
+    val out = ByteArrayOutputStream(64 * 1024)
+    out.write(0xFF); out.write(0xD8)
+    prev = -1
+    while (true) {
+        val b = input.read()
+        if (b < 0) return null
+        out.write(b)
+        if (prev == 0xFF && b == 0xD9) return out.toByteArray()
+        prev = b
+        if (out.size() > 8 * 1024 * 1024) return null
+    }
+}
