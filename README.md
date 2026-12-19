@@ -1,72 +1,193 @@
-# هوشیار دش‌کم (Hoshyar Dashcam)
+![Hoshyar Dashcam](docs/cover.jpg)
 
-نرم‌افزار **کاملاً رایگان و متن‌باز** اندروید برای مشاهده و مدیریت دوربین‌های خودرو (دش‌کم) از طریق وای‌فای — جایگزینی برای برنامه‌هایی مثل Viidure، با امکانات بیشتر و **بدون لایسنس، بدون تبلیغات و بدون حساب کاربری**.
+# Hoshyar Dashcam
 
-## امکانات
+[فارسی](README.fa.md) · **English**
 
-| امکان | توضیح |
-|---|---|
-| تشخیص خودکار دوربین | Novatek (192.168.1.254)، دوربین‌های Viidure با App API (192.168.169.1)، HiSilicon / HiDvr (192.168.0.1) و حالت عمومی RTSP/HTTP. آدرس گیت‌وی وای‌فای هم خودکار امتحان می‌شود |
-| اتصال یک‌لمسی | وصل شدن به وای‌فای دوربین از داخل برنامه (اندروید ۱۰ به بالا) و هدایت ترافیک به وای‌فای بدون اینترنت دوربین |
-| پخش زنده | RTSP (TCP/UDP) و MJPEG، حالت کم‌تأخیر، تمام‌صفحه، امتحان خودکار چند آدرس پخش |
-| کنترل از راه دور | شروع/توقف ضبط، عکس‌برداری با دوربین، عکس از تصویر زنده روی گوشی |
-| فایل‌های کارت حافظه | دسته‌بندی عادی/رویداد(قفل)/پارک/عکس، پیش‌نمایش، تشخیص لنز جلو/عقب، انتخاب گروهی |
-| دانلود | صف دانلود با نمایش سرعت، ادامه دانلود قطع‌شده (Range)، دانلود خودکار فیلم‌های تصادف |
-| پخش‌کننده | سرعت ۰٫۲۵× تا ۸×، حرکت فریم‌به‌فریم، عکس از فریم، پخش مستقیم از کارت دوربین |
-| تایم‌لاین | همه ویدیوهای یک روز روی یک محور زمانی، پخش پشت‌سرهم، کشیدن و زوم روی تایم‌لاین، رنگ جدا برای رویداد و پارک، پرش به رویداد بعدی، انتخاب دوربین جلو/عقب؛ برای فایل‌های گوشی و کارت دوربین |
-| GPS | استخراج مسیر GPS از فیلم‌های Novatek و فایل‌های NMEA، نمایش روی نقشه همگام با ویدیو، سرعت، مسافت، خروجی GPX |
-| نقشه آفلاین | نقشه برداری Mapsforge که روی خود گوشی رسم می‌شود؛ بدون اینترنت و هنگام اتصال به دوربین هم کار می‌کند. دانلود نقشه ایران و کشورهای همسایه (ترکیه، عراق، ارمنستان، آذربایجان، ترکمنستان، افغانستان، پاکستان و کشورهای حاشیه خلیج فارس) از داخل برنامه، با قابلیت توقف و ادامه یا وارد کردن هر فایل .map |
-| تنظیمات دوربین | کیفیت، ضبط حلقه‌ای، G-sensor، صدا و…، تنظیم ساعت، فرمت کارت (با دو مرحله تأیید) |
-| گالری | اشتراک‌گذاری، ذخیره در گالری گوشی، حذف |
-| عیب‌یابی | ارسال درخواست دستی به دوربین و گزارش کامل تشخیص، برای افزودن پشتیبانی دوربین‌های جدید |
-| زبان | فارسی (راست‌به‌چپ) و انگلیسی |
+A **free and open-source Android app** for viewing and managing Wi-Fi dashcams. It is an alternative to vendor apps such as Viidure, with more features and **no license, no ads, no account and no tracking**.
 
-## نصب
-
-فایل APK آماده:
-
-- `app/build/outputs/apk/release/app-release.apk` (حدود ۴ مگابایت)
-
-آن را روی گوشی کپی و نصب کنید (نصب از منابع ناشناس باید مجاز باشد). حداقل اندروید ۷ (API 24).
-
-## ساخت از سورس
-
-نیازمندی‌ها: Android SDK (compileSdk 37.1) و JDK 17 یا بالاتر.
-
-```powershell
-.\gradlew.bat assembleRelease
-```
-
-## استفاده
-
-1. وای‌فای دوربین را روشن کنید و گوشی را به آن وصل کنید (یا در برنامه «اتصال به وای‌فای دوربین» را بزنید).
-2. «اتصال به دوربین» را بزنید.
-3. اگر دوربین پیدا نشد: در تنظیمات، IP یا پروتکل را دستی وارد کنید و صفحه «عیب‌یابی» را ببینید.
-
-## وضعیت پشتیبانی پروتکل‌ها
-
-- **Novatek**: فرمان‌های `?custom=1&cmd=NNNN` بر اساس مستندات جامعه کاربران (dashcamtalk). روی یک دوربین شبیه‌سازی‌شده آزمایش شده است.
-- **Viidure / App API** (`/app/...`): نام فرمان‌ها بر اساس بهترین اطلاعات موجود است و با دوربین واقعی تأیید نشده؛ پارس پاسخ‌ها انعطاف‌پذیر نوشته شده.
-- **HiSilicon (HiDvr)**: آدرس پخش زنده `rtsp://IP:554/livestream/1` و دانلود مستقیم فایل مستند است؛ نام CGIها بهترین برداشت است.
-- **عمومی**: هر دوربینی که RTSP یا فهرست فایل HTML داشته باشد.
-
-اگر دوربین شما کامل کار نکرد، خروجی صفحه «عیب‌یابی» (دکمه کپی) را همراه مدل دوربین ثبت کنید تا پشتیبانی آن اضافه شود.
-
-### محدودیت‌های شناخته‌شده
-
-- تا وقتی به وای‌فای دوربین وصل هستید، کل برنامه از همان شبکه استفاده می‌کند و نقشه آنلاین بار نمی‌شود. برای دیدن نقشه در این حالت، از «تنظیمات ← نقشه‌های آفلاین» یک نقشه آفلاین نصب کنید (یک بار، با اینترنت).
-- نسخه release با کلید debug امضا شده است. برای نصب مستقیم مشکلی ندارد، ولی برای انتشار در فروشگاه باید با کلید خودتان امضا شود.
-
-## مجوز
-
-MIT — استفاده، تغییر و انتشار آزاد. فایل [LICENSE](LICENSE) را ببینید.
-کتابخانه‌ها: AndroidX/Compose، Media3 ExoPlayer، OkHttp، Coil، osmdroid (Apache 2.0)، Mapsforge و osmdroid-mapsforge (LGPLv3). داده‌های نقشه © مشارکت‌کنندگان OpenStreetMap (ODbL)؛ فایل‌های نقشه آفلاین از download.mapsforge.org.
+- Android 7.0 (API 24) or newer
+- Release APK of about 4 MB
+- Persian (right-to-left) and English interface
+- MIT license
 
 ---
 
-## English
+## Features
 
-**Hoshyar Dashcam** is a free, open-source Android viewer for Wi-Fi dashcams (a Viidure-style app with more features, no license, no ads).
-Features: auto-detection (Novatek, Viidure App API, HiSilicon HiDvr, generic RTSP/HTTP), one-tap Wi-Fi join with network binding, low-latency RTSP/MJPEG live view, remote record/photo, SD card browser with categories and thumbnails, resumable batch downloads, auto-download of event clips, player with 0.25×–8× speed and frame stepping, day timeline (back-to-back playback, scrub/zoom, event markers, front/rear), GPS route synced to the video with GPX export, offline vector maps (Mapsforge; download Iran and its neighbors in-app or import any .map) that work without internet and while connected to the camera, camera settings / clock sync / SD format, gallery, diagnostics, Persian & English UI.
+### Connecting to the camera
 
-Build: `gradlew assembleRelease` (compileSdk 37.1, JDK 17+). License: MIT (Mapsforge libraries: LGPLv3; map data © OpenStreetMap contributors, ODbL).
+- **Automatic camera detection.** Supported families:
+  - Novatek (`192.168.1.254`)
+  - Viidure-style cameras with the App API (`192.168.169.1`)
+  - HiSilicon / HiDvr (`192.168.0.1`)
+  - a generic RTSP/HTTP mode
+
+  The Wi-Fi gateway address is tried as well, and the last working camera is remembered.
+- **One-tap Wi-Fi join.** Enter the camera's Wi-Fi name and password once and the app joins it without leaving the app (Android 10+).
+- **Network binding.** The camera's Wi-Fi has no internet, so Android often routes traffic elsewhere. The app sends its camera traffic over that Wi-Fi anyway and notices when the link drops.
+- **Manual override.** A custom IP, a fixed protocol, or a custom live-stream URL for cameras that auto-detection misses.
+
+### Live view and remote control
+
+- RTSP (over TCP or UDP) and MJPEG live view, with a low-latency mode and fullscreen.
+- Several stream URLs are tried automatically, and you can switch the live source by hand.
+- Start/stop recording, take a photo with the camera, or save a snapshot of the live picture on the phone.
+
+### Memory card browser
+
+- Files are grouped as **normal**, **event / locked**, **parking** and **photo**, with thumbnails, card size and free space.
+- Front, rear and inside lenses are detected from file names.
+- Select several files to download or delete them in one go.
+- Clips can play straight from the camera card, without downloading first.
+
+### Downloads
+
+- A download queue that shows speed and progress.
+- Interrupted downloads resume where they stopped (HTTP Range).
+- **Event clips (crash / impact) can download automatically** as soon as you open the file list.
+- Downloads can optionally be copied to the phone gallery (`Movies/HoshyarDashcam`).
+
+### Video player
+
+- Speeds from 0.25× to 8×, frame-by-frame stepping, and frame snapshots.
+- A **GPS route on a map, synced with the video**, plus a speed badge, distance and **GPX export**.
+  - Reads the GPS data Novatek cameras embed in their MP4/MOV files.
+  - Reads side-car NMEA files (`.NMEA`, `.txt`, `.log`).
+- Opens dashcam videos from any file manager ("Open with…").
+
+### Day timeline
+
+All clips of a day appear on one time axis, the way a dashcam records them:
+
+- **Back-to-back playback** across clips, with one continuous clock.
+- **Drag to scrub, tap to jump, pinch to zoom** from seconds up to the whole day. Gaps where nothing was recorded snap to the next clip.
+- Colour-coded clips: **normal** (amber), **event / locked** (orange) and **parking** (blue). Photos appear as dots.
+- Previous / next clip, ±10 seconds, **jump to the next event**, and speeds from 0.5× to 8×.
+- Day chips, a **front / rear camera switch**, snapshots, fullscreen, and the GPS map for downloaded clips.
+- Damaged clips, such as the last one of a drive cut off when the ignition switches off, are skipped with a message. Playback stops if several clips in a row fail or the camera connection drops.
+- Works with downloaded files and with files still on the camera card. Open it from the Gallery, from Camera files, or from the player (it opens at that clip).
+
+### Offline maps
+
+- **Vector maps (Mapsforge) drawn on the phone itself.** The map works with no internet at all, including **while the phone is connected to the camera's Wi-Fi**.
+- Download maps in the app, with pause and resume:
+
+  | Region | Size |
+  |---|---|
+  | Iran | ~307 MB |
+  | Turkey | ~614 MB |
+  | Iraq | ~105 MB |
+  | Armenia | ~47 MB |
+  | Azerbaijan | ~56 MB |
+  | Turkmenistan | ~60 MB |
+  | Afghanistan | ~143 MB |
+  | Pakistan | ~198 MB |
+  | Persian Gulf states (Saudi Arabia, Kuwait, Bahrain, Qatar, UAE, Oman) | ~328 MB |
+
+- **Import any Mapsforge v5 `.map` file** for other countries.
+- Three map modes:
+  - *Automatic*: offline while connected to the camera or without internet, online otherwise.
+  - *Always online*: OpenStreetMap tiles.
+  - *Always offline*.
+
+### Camera settings
+
+- Resolution, loop recording length, WDR/HDR, exposure, motion detection, audio, date stamp, G-sensor and parking G-sensor, parking mode, time-lapse, and more. What you see depends on what the camera exposes over Wi-Fi.
+- Clock sync: on demand, or automatically on every connection.
+- Memory card format, behind two separate confirmation steps.
+
+### Gallery
+
+- Downloaded videos and photos in one place.
+- Share, save to the phone gallery, or delete.
+
+### Diagnostics
+
+- Send raw requests to the camera and read the full detection log.
+- Copy the result with one button, to report a camera that is not supported yet.
+
+---
+
+## Privacy
+
+- No account, no ads, no analytics.
+- No personal data leaves the phone. The internet is used only for maps.
+- Permissions, and why they are needed:
+  - **Location / Nearby Wi-Fi devices:** Android requires these to read the name of the connected Wi-Fi and to join the camera network. The app does not track your location.
+  - **Network / Wi-Fi state:** to detect and bind to the camera Wi-Fi.
+  - **Storage:** only on Android 9 and older, to save files to the gallery.
+
+---
+
+## Installation
+
+Download or build `app-release.apk` and install it on the phone. Installing from unknown sources must be allowed.
+
+## Quick start
+
+1. Turn on the camera's Wi-Fi.
+2. Connect the phone to it from Android's Wi-Fi settings, or tap **Join camera Wi-Fi** in the app. If Android warns about "no internet", choose to stay connected.
+3. Tap **Connect to camera**. The camera type is detected automatically.
+4. Browse **Camera files**, download clips, and watch them in the **Gallery** or on the **Timeline**.
+
+If the camera is not found, set the IP or protocol manually in **Settings** and check **Diagnostics**.
+
+**Tip:** download an offline map once, while you have internet (**Settings → Offline maps**). The GPS route will then show even while you are connected to the camera.
+
+---
+
+## Camera support status
+
+| Protocol | Status |
+|---|---|
+| **Novatek** (`?custom=1&cmd=NNNN`) | Based on community documentation (dashcamtalk). Tested against a simulated camera. |
+| **Viidure / App API** (`/app/...`) | Command names are a best effort and not yet confirmed on a real camera. Response parsing is lenient. |
+| **HiSilicon (HiDvr)** | The live URL `rtsp://IP:554/livestream/1` and direct file download are documented. CGI names are a best guess. |
+| **Generic** | Any camera with an RTSP stream or an HTML file listing. |
+
+If your camera does not fully work, open **Diagnostics**, tap **Copy**, and send the output together with the camera model so support can be added.
+
+---
+
+## Building from source
+
+Requirements: Android SDK (compileSdk 37.1) and JDK 17 or newer.
+
+```powershell
+.\gradlew.bat assembleRelease      # APK: app/build/outputs/apk/release/app-release.apk
+.\gradlew.bat testDebugUnitTest    # unit tests (GPS parser, timeline model)
+```
+
+The build uses Kotlin, Jetpack Compose (Material 3), Media3 ExoPlayer (with RTSP), OkHttp, Coil, osmdroid and Mapsforge.
+
+### Project layout
+
+```
+app/src/main/java/com/phanoos/hoshyardashcam/
+├── cam/    Camera protocols (Novatek, App API, HiSilicon, generic) and auto-detection
+├── net/    HTTP client and camera Wi-Fi join / network binding
+├── data/   Settings, downloads, local media, offline maps, timeline model
+├── gps/    GPS extraction from Novatek MP4/MOV and NMEA files
+└── ui/     Compose screens: live, files, gallery, player, timeline, maps, settings
+```
+
+---
+
+## Known limitations
+
+- While the phone is on the camera's Wi-Fi, the online map cannot load because that network has no internet. Install an offline map to see maps in this state.
+- Seeking within clips that play straight from the camera card lands on the nearest keyframe, up to about a second off. This keeps the camera from being flooded with requests.
+- The release build is signed with the debug key. That is fine for direct installation, but publishing to a store needs your own signing key.
+
+---
+
+## License
+
+**MIT**: free to use, modify and distribute. See [LICENSE](LICENSE).
+
+Third-party components:
+
+- AndroidX / Jetpack Compose, Media3 ExoPlayer, OkHttp, Coil, osmdroid: Apache 2.0
+- Mapsforge and osmdroid-mapsforge: LGPLv3
+- Map data: © OpenStreetMap contributors (ODbL). Offline map files come from download.mapsforge.org and its mirrors.
