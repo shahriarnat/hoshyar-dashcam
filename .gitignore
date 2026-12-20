@@ -1,0 +1,54 @@
+# ---- Gradle / build output ----
+.gradle/
+build/
+/captures/
+.externalNativeBuild/
+.cxx/
+
+# Kotlin compiler caches (Kotlin 2.x)
+.kotlin/
+
+# ---- Local machine settings ----
+# SDK path of this computer; every developer has their own
+local.properties
+
+# ---- Android Studio / IntelliJ ----
+*.iml
+# Per-user files; the shared project settings in .idea/ stay tracked
+/.idea/caches/
+/.idea/libraries/
+/.idea/modules.xml
+/.idea/workspace.xml
+/.idea/navEditor.xml
+/.idea/assetWizardSettings.xml
+/.idea/deploymentTargetSelector.xml
+/.idea/deploymentTargetDropDown.xml
+/.idea/shelf/
+/.idea/usage.statistics.xml
+/.idea/dictionaries/
+/.idea/tasks.xml
+/.idea/androidTestResultsUserPreferences.xml
+/.idea/appInsightsSettings.xml
+/.idea/studiobot.xml
+
+# ---- Build artifacts ----
+*.apk
+*.aab
+*.ap_
+*.dex
+output-metadata.json
+
+# ---- Signing keys (never commit) ----
+*.jks
+*.keystore
+keystore.properties
+signing.properties
+
+# ---- Logs / crash dumps ----
+*.log
+*.hprof
+
+# ---- OS files ----
+.DS_Store
+Thumbs.db
+desktop.ini

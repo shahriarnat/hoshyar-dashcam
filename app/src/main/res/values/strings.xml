@@ -1,0 +1,234 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Default language: Persian. English lives in values-en. -->
+<resources>
+    <string name="app_name">هوشیار دش‌کم</string>
+    <string name="tagline">نمایشگر رایگان دوربین خودرو</string>
+
+    <string name="tab_live">دوربین</string>
+    <string name="tab_files">فایل‌های دوربین</string>
+    <string name="tab_gallery">گالری</string>
+    <string name="tab_settings">تنظیمات</string>
+
+    <string name="back">بازگشت</string>
+    <string name="cancel">انصراف</string>
+    <string name="close">بستن</string>
+    <string name="retry">تلاش دوباره</string>
+    <string name="refresh">به‌روزرسانی</string>
+    <string name="connect">اتصال</string>
+    <string name="disconnect">قطع اتصال</string>
+    <string name="continue_">ادامه</string>
+    <string name="copy">کپی</string>
+    <string name="copied">کپی شد</string>
+    <string name="share">اشتراک‌گذاری</string>
+    <string name="delete">حذف</string>
+    <string name="download">دانلود</string>
+    <string name="downloads">دانلودها</string>
+    <string name="view">نمایش</string>
+    <string name="not_set">تنظیم نشده</string>
+
+    <!-- Connection -->
+    <string name="status_searching_wifi">در حال بررسی وای‌فای…</string>
+    <string name="status_joining_wifi">در حال اتصال به وای‌فای %1$s…</string>
+    <string name="status_detecting">در حال جستجوی دوربین…</string>
+    <string name="err_no_wifi">به وای‌فای دوربین وصل نیستید. ابتدا گوشی را به وای‌فای دوربین وصل کنید یا «اتصال به وای‌فای دوربین» را بزنید.</string>
+    <string name="err_join_failed">اتصال به %1$s ناموفق بود. نام و رمز وای‌فای را بررسی کنید.</string>
+    <string name="err_no_camera">دوربینی پیدا نشد. اگر به وای‌فای دوربین وصل هستید، در تنظیمات IP یا پروتکل را دستی وارد کنید و صفحه «عیب‌یابی» را ببینید.</string>
+    <string name="err_lost">ارتباط با دوربین قطع شد.</string>
+    <string name="connect_hint">گوشی را به وای‌فای دوربین وصل کنید و دکمه اتصال را بزنید.</string>
+    <string name="connect_camera">اتصال به دوربین</string>
+    <string name="join_wifi">اتصال به وای‌فای دوربین</string>
+    <string name="join_wifi_hint">نام و رمز وای‌فای دوربین را وارد کنید (معمولاً روی برچسب دوربین یا در منوی آن نوشته شده؛ رمز پیش‌فرض اغلب 12345678 است).</string>
+    <string name="open_wifi_settings">باز کردن تنظیمات وای‌فای گوشی</string>
+    <string name="wifi_ssid">نام وای‌فای (SSID)</string>
+    <string name="wifi_password">رمز وای‌فای</string>
+    <string name="connect_steps">۱. وای‌فای دوربین را روشن کنید.\n۲. گوشی را به آن وصل کنید (اگر اندروید گفت «اینترنت ندارد»، گزینه «ماندن در این شبکه» را بزنید).\n۳. «اتصال به دوربین» را بزنید؛ برنامه نوع دوربین را خودکار تشخیص می‌دهد.\n\nپشتیبانی: Novatek، دوربین‌های Viidure (App API)، HiSilicon (HiDvr) و حالت عمومی RTSP/HTTP.</string>
+
+    <!-- Live -->
+    <string name="live_failed">پخش زنده برقرار نشد</string>
+    <string name="stream_source">منبع تصویر زنده</string>
+    <string name="live_tip">نکته: اگر تصویر زنده نمی‌آید، منبع دیگری را انتخاب کنید یا در تنظیمات «RTSP از طریق TCP» را تغییر دهید. برخی دوربین‌ها هنگام مرور فایل‌ها پخش زنده را متوقف می‌کنند.</string>
+    <string name="start_rec">ضبط</string>
+    <string name="stop_rec">توقف ضبط</string>
+    <string name="cam_photo">عکس دوربین</string>
+    <string name="snapshot">عکس از تصویر</string>
+    <string name="audio">صدا</string>
+    <string name="fullscreen">تمام‌صفحه</string>
+    <string name="reload">بارگذاری مجدد</string>
+    <string name="msg_rec_started">ضبط شروع شد</string>
+    <string name="msg_rec_stopped">ضبط متوقف شد</string>
+    <string name="msg_photo_taken">دوربین عکس گرفت</string>
+    <string name="msg_snapshot_saved">عکس در گالری ذخیره شد</string>
+    <string name="err_snapshot">گرفتن عکس از تصویر ممکن نشد</string>
+    <string name="err_command">دوربین فرمان را اجرا نکرد</string>
+
+    <!-- Files -->
+    <string name="cat_all">همه</string>
+    <string name="cat_normal">عادی</string>
+    <string name="cat_event">رویداد / قفل‌شده</string>
+    <string name="cat_parking">پارک</string>
+    <string name="cat_photo">عکس</string>
+    <string name="videos">ویدیوها</string>
+    <string name="photos">عکس‌ها</string>
+    <string name="n_selected">%1$d انتخاب شده</string>
+    <string name="n_files">%1$d فایل</string>
+    <string name="sd_free">فضای آزاد</string>
+    <string name="sd_total">ظرفیت کارت</string>
+    <string name="err_list">خواندن فهرست فایل‌ها ناموفق بود: %1$s</string>
+    <string name="no_files">فایلی روی کارت حافظه پیدا نشد.</string>
+    <string name="unknown_date">تاریخ نامشخص</string>
+    <string name="delete_from_camera">حذف از کارت دوربین</string>
+    <string name="delete_from_camera_text">%1$d فایل برای همیشه از کارت حافظه دوربین حذف می‌شود. این کار قابل بازگشت نیست.</string>
+    <string name="dl_queued">در صف دانلود</string>
+    <string name="dl_failed">دانلود ناموفق</string>
+    <string name="dl_canceled">لغو شد</string>
+    <string name="downloaded">دانلود شده</string>
+    <string name="play_stream">پخش مستقیم از دوربین</string>
+    <string name="lens_front">جلو</string>
+    <string name="lens_rear">عقب</string>
+    <string name="lens_inside">داخل</string>
+    <string name="files_need_connection">برای دیدن فایل‌های کارت حافظه ابتدا به دوربین وصل شوید.</string>
+    <string name="cancel_all">لغو همه</string>
+    <string name="clear_finished">پاک کردن تمام‌شده‌ها</string>
+    <string name="no_downloads">دانلودی وجود ندارد.</string>
+    <string name="msg_dl_queued">%1$d فایل به صف دانلود اضافه شد</string>
+    <string name="msg_auto_dl">%1$d فایل رویداد به‌صورت خودکار در صف دانلود قرار گرفت</string>
+    <string name="msg_deleted">%1$d از %2$d فایل حذف شد</string>
+
+    <!-- Gallery -->
+    <string name="gallery_empty">هنوز فایلی دانلود نشده است.\nفایل‌ها را از بخش «فایل‌های دوربین» دانلود کنید.</string>
+    <string name="save_to_gallery">ذخیره در گالری گوشی</string>
+    <string name="delete_local">حذف از گوشی</string>
+    <string name="delete_local_text">%1$d فایل از حافظه برنامه حذف می‌شود.</string>
+    <string name="msg_exported">%1$d فایل در گالری گوشی ذخیره شد</string>
+
+    <!-- Player -->
+    <string name="frame_back">فریم قبل</string>
+    <string name="frame_forward">فریم بعد</string>
+    <string name="map">نقشه</string>
+    <string name="export_gpx">خروجی مسیر (GPX)</string>
+    <string name="no_gps">در این ویدیو اطلاعات GPS پیدا نشد.</string>
+    <string name="streaming_hint">در حال پخش مستقیم از کارت دوربین. برای دیدن مسیر GPS و پخش روان‌تر، فایل را دانلود کنید.</string>
+    <string name="map_attribution">© OpenStreetMap</string>
+
+    <!-- Settings -->
+    <string name="sec_camera">دوربین</string>
+    <string name="sec_connection">اتصال</string>
+    <string name="sec_behavior">رفتار برنامه</string>
+    <string name="sec_app">برنامه</string>
+    <string name="cam_settings">تنظیمات دوربین</string>
+    <string name="cam_settings_desc">کیفیت ضبط، ضبط حلقه‌ای، حسگر ضربه، ساعت، فرمت کارت</string>
+    <string name="diagnostics">عیب‌یابی</string>
+    <string name="diagnostics_desc">ارسال درخواست دستی به دوربین و مشاهده گزارش</string>
+    <string name="diagnostics_help">اگر دوربین شما شناسایی نمی‌شود، پاسخ‌های زیر را کپی کنید و همراه مدل دوربین بفرستید تا پشتیبانی آن اضافه شود.</string>
+    <string name="log">گزارش</string>
+    <string name="protocol">پروتکل دوربین</string>
+    <string name="proto_auto">تشخیص خودکار (پیشنهادی)</string>
+    <string name="proto_generic">عمومی (RTSP / HTTP)</string>
+    <string name="camera_wifi">وای‌فای دوربین (اتصال یک‌لمسی)</string>
+    <string name="custom_ip">IP دوربین (اختیاری)</string>
+    <string name="custom_ip_hint">خالی = خودکار</string>
+    <string name="custom_live">آدرس پخش زنده دلخواه (اختیاری)</string>
+    <string name="rtsp_tcp">RTSP از طریق TCP</string>
+    <string name="rtsp_tcp_desc">پایدارتر روی بیشتر دوربین‌ها؛ اگر تصویر نیامد خاموشش کنید</string>
+    <string name="low_latency">تأخیر کم در پخش زنده</string>
+    <string name="low_latency_desc">بافر کوچک‌تر برای تصویر نزدیک به لحظه</string>
+    <string name="auto_time">همگام‌سازی خودکار ساعت</string>
+    <string name="auto_time_desc">هنگام اتصال، ساعت و تاریخ دوربین با گوشی تنظیم می‌شود</string>
+    <string name="auto_dl_events">دانلود خودکار فیلم‌های رویداد</string>
+    <string name="auto_dl_events_desc">فیلم‌های قفل‌شده (تصادف/ضربه) هنگام باز کردن فایل‌ها خودکار دانلود شوند</string>
+    <string name="save_gallery_auto">ذخیره خودکار در گالری گوشی</string>
+    <string name="save_gallery_auto_desc">هر فایل دانلود‌شده در پوشه Movies/HoshyarDashcam هم کپی شود</string>
+    <string name="keep_screen_on">روشن ماندن صفحه هنگام پخش</string>
+    <string name="language">زبان</string>
+    <string name="lang_system">زبان سیستم</string>
+    <string name="storage">محل ذخیره فایل‌ها</string>
+    <string name="about">درباره برنامه</string>
+
+    <!-- Camera settings -->
+    <string name="model">مدل</string>
+    <string name="firmware">نسخه فریم‌ور</string>
+    <string name="sync_time">تنظیم ساعت دوربین</string>
+    <string name="format_sd">فرمت کارت حافظه</string>
+    <string name="format_warn1">همه فیلم‌ها و عکس‌های روی کارت حافظه دوربین پاک می‌شوند.</string>
+    <string name="format_warn2">آیا مطمئن هستید؟ این کار به هیچ وجه قابل بازگشت نیست.</string>
+    <string name="format_now">فرمت کن</string>
+    <string name="no_cam_settings">این دوربین فهرست تنظیمات را از طریق وای‌فای ارائه نمی‌دهد.</string>
+    <string name="recording_settings">تنظیمات ضبط</string>
+    <string name="set_resolution">کیفیت ضبط ویدیو</string>
+    <string name="set_loop">ضبط حلقه‌ای (طول هر فایل)</string>
+    <string name="set_wdr">WDR / HDR</string>
+    <string name="set_ev">نوردهی (EV)</string>
+    <string name="set_motion">تشخیص حرکت</string>
+    <string name="set_audio">ضبط صدا</string>
+    <string name="set_datestamp">نمایش تاریخ روی فیلم</string>
+    <string name="set_gsensor">حساسیت حسگر ضربه (G-sensor)</string>
+    <string name="set_park_gsensor">حسگر ضربه در حالت پارک</string>
+    <string name="set_parking">حالت پارک</string>
+    <string name="set_tvformat">فرمت تلویزیون</string>
+    <string name="set_speaker">صدای بلندگو</string>
+    <string name="set_light_freq">فرکانس نور</string>
+    <string name="set_timelapse">ضبط تایم‌لپس</string>
+    <string name="set_screensaver">خاموشی صفحه</string>
+    <string name="msg_saved">ذخیره شد</string>
+    <string name="msg_time_synced">ساعت دوربین تنظیم شد</string>
+    <string name="msg_formatted">کارت حافظه فرمت شد</string>
+
+    <!-- About -->
+    <string name="about_text">هوشیار دش‌کم یک نرم‌افزار کاملاً رایگان و متن‌باز برای مشاهده و مدیریت دوربین‌های خودرو (دش‌کم) از طریق وای‌فای است. بدون تبلیغات، بدون حساب کاربری، بدون لایسنس و بدون ارسال هیچ داده شخصی؛ اینترنت فقط برای نقشه استفاده می‌شود.</string>
+    <string name="features_title">امکانات</string>
+    <string name="features_list">• تشخیص خودکار دوربین (Novatek، Viidure، HiSilicon و عمومی)\n• اتصال یک‌لمسی به وای‌فای دوربین بدون خروج از برنامه\n• پخش زنده با تأخیر کم، تمام‌صفحه و عکس از تصویر\n• شروع/توقف ضبط و عکس‌برداری از راه دور\n• مرور فایل‌ها به تفکیک عادی/رویداد/پارک/عکس با پیش‌نمایش\n• دانلود گروهی با ادامه دانلود قطع‌شده\n• دانلود خودکار فیلم‌های تصادف/رویداد\n• پخش مستقیم از کارت دوربین بدون دانلود\n• پخش‌کننده با سرعت ۰٫۲۵ تا ۸ برابر و حرکت فریم به فریم\n• نمایش مسیر GPS روی نقشه همگام با ویدیو، سرعت و مسافت\n• خروجی مسیر به GPX\n• تنظیمات دوربین، همگام‌سازی ساعت و فرمت کارت\n• گالری با اشتراک‌گذاری و ذخیره در گالری گوشی\n• باز کردن فیلم‌های دش‌کم از مدیر فایل\n• ابزار عیب‌یابی برای دوربین‌های ناشناخته\n• رابط فارسی و انگلیسی</string>
+    <string name="licenses_text">کتابخانه‌های استفاده‌شده همگی متن‌باز و رایگان هستند: AndroidX و Jetpack Compose، Media3 ExoPlayer، OkHttp، Coil (Apache 2.0) و osmdroid با نقشه OpenStreetMap (© مشارکت‌کنندگان OpenStreetMap، ODbL).</string>
+    <!-- Offline maps -->
+    <string name="map_offline">نقشه آفلاین</string>
+    <string name="map_online">نقشه آنلاین</string>
+    <string name="map_online_cache">آنلاین (فقط حافظه)</string>
+    <string name="offline_maps">نقشه‌های آفلاین</string>
+    <string name="offline_maps_desc">نمایش مسیر GPS بدون اینترنت و هنگام اتصال به دوربین</string>
+    <string name="offline_maps_info">وقتی به وای‌فای دوربین وصل هستید اینترنت ندارید و نقشه آنلاین بار نمی‌شود. با نصب یک نقشه آفلاین (فایل \u2066.map\u2069 از Mapsforge)، نقشه روی خود گوشی رسم می‌شود و همیشه کار می‌کند. نقشه را یک بار با اینترنت دانلود کنید.</string>
+    <string name="map_mode">نوع نقشه</string>
+    <string name="map_mode_auto">خودکار</string>
+    <string name="map_mode_auto_desc">آفلاین هنگام اتصال به دوربین یا بدون اینترنت، وگرنه آنلاین</string>
+    <string name="map_mode_online">همیشه آنلاین</string>
+    <string name="map_mode_online_desc">کاشی‌های OpenStreetMap؛ هنگام اتصال به دوربین فقط کاشی‌های ذخیره‌شده</string>
+    <string name="map_mode_offline">همیشه آفلاین</string>
+    <string name="map_mode_offline_desc">در صورت وجود نقشه آفلاین برای آن منطقه</string>
+    <string name="map_download_section">دانلود نقشه</string>
+    <string name="map_region_iran">ایران</string>
+    <string name="map_download">دانلود</string>
+    <string name="map_resume">ادامه</string>
+    <string name="map_pause">توقف</string>
+    <string name="map_installed">نصب شده</string>
+    <string name="map_paused">متوقف شده: %1$s از %2$s</string>
+    <string name="map_import">وارد کردن فایل \u2066.map\u2069</string>
+    <string name="map_more_regions">نقشه کشورهای دیگر (نسخه v5)</string>
+    <string name="map_installed_section">نقشه‌های نصب‌شده</string>
+    <string name="map_none">هنوز نقشه آفلاینی نصب نشده است.</string>
+    <string name="map_delete_title">حذف نقشه؟</string>
+    <string name="map_delete_text">نقشه %1$s از گوشی حذف می‌شود.</string>
+    <string name="map_err_space">فضای خالی کافی نیست.</string>
+    <string name="map_err_network">دانلود ناموفق بود: %1$s</string>
+    <string name="map_err_invalid">این فایل یک نقشه معتبر Mapsforge نیست.</string>
+    <string name="map_err_camera">اول اتصال دوربین را قطع کنید؛ وای‌فای دوربین اینترنت ندارد.</string>
+    <string name="map_done">نقشه %1$s آماده است.</string>
+    <string name="map_importing">در حال وارد کردن %1$s…</string>
+    <string name="map_credits">داده‌های نقشه: © مشارکت‌کنندگان \u2066OpenStreetMap (ODbL)\u2069. رسم آفلاین: \u2066Mapsforge (LGPLv3)\u2069.</string>
+    <string name="map_neighbors">کشورهای همسایه</string>
+    <string name="map_region_turkey">ترکیه</string>
+    <string name="map_region_iraq">عراق</string>
+    <string name="map_region_armenia">ارمنستان</string>
+    <string name="map_region_azerbaijan">جمهوری آذربایجان</string>
+    <string name="map_region_turkmenistan">ترکمنستان</string>
+    <string name="map_region_afghanistan">افغانستان</string>
+    <string name="map_region_pakistan">پاکستان</string>
+    <string name="map_region_gcc">کشورهای حاشیه خلیج فارس (عربستان، کویت، بحرین، قطر، امارات، عمان)</string>    <!-- Timeline -->
+    <string name="timeline">تایم‌لاین</string>
+    <string name="timeline_empty">ویدیویی با تاریخ معتبر برای نمایش روی تایم‌لاین پیدا نشد.</string>
+    <string name="prev_clip">ویدیوی قبلی</string>
+    <string name="next_clip">ویدیوی بعدی</string>
+    <string name="back_10s">۱۰ ثانیه عقب</string>
+    <string name="fwd_10s">۱۰ ثانیه جلو</string>
+    <string name="play_pause">پخش / مکث</string>
+    <string name="next_event">رویداد بعدی</string>
+    <string name="clip_skipped">ویدیوی \u2066%1$s\u2069 قابل پخش نبود و رد شد.</string>
+    <string name="clip_error">ویدیوی \u2066%1$s\u2069 قابل پخش نیست.</string>
+</resources>

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Heading arrow in a circle: current car position on the GPS map. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="36dp"
+    android:height="36dp"
+    android:viewportWidth="36"
+    android:viewportHeight="36">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M18,1a17,17 0,1 1,0 34a17,17 0,1 1,0 -34z" />
+    <path
+        android:fillColor="#FFFFB300"
+        android:pathData="M18,4a14,14 0,1 1,0 28a14,14 0,1 1,0 -28z" />
+    <path
+        android:fillColor="#FF1A1300"
+        android:pathData="M18,8L25,26L18,22L11,26Z" />
+</vector>

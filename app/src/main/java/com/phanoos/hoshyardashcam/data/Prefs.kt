@@ -1,0 +1,72 @@
+package com.phanoos.hoshyardashcam.data
+
+import android.content.Context
+import android.content.SharedPreferences
+import androidx.core.content.edit
+
+class Prefs(context: Context) {
+    private val sp: SharedPreferences = context.getSharedPreferences("hoshyar", Context.MODE_PRIVATE)
+
+    private fun str(key: String, def: String) = sp.getString(key, def) ?: def
+    private fun setStr(key: String, v: String) = sp.edit { putString(key, v) }
+    private fun bool(key: String, def: Boolean) = sp.getBoolean(key, def)
+    private fun setBool(key: String, v: Boolean) = sp.edit { putBoolean(key, v) }
+
+    /** auto | novatek | appapi | hisilicon | generic */
+    var protocol: String
+        get() = str("protocol", "auto")
+        set(v) = setStr("protocol", v)
+
+    var customHost: String
+        get() = str("customHost", "")
+        set(v) = setStr("customHost", v.trim())
+
+    var customLiveUrl: String
+        get() = str("customLive", "")
+        set(v) = setStr("customLive", v.trim())
+
+    var rtspTcp: Boolean
+        get() = bool("rtspTcp", true)
+        set(v) = setBool("rtspTcp", v)
+
+    var wifiSsid: String
+        get() = str("wifiSsid", "")
+        set(v) = setStr("wifiSsid", v.trim())
+
+    var wifiPass: String
+        get() = str("wifiPass", "")
+        set(v) = setStr("wifiPass", v)
+
+    var autoSyncTime: Boolean
+        get() = bool("autoSyncTime", true)
+        set(v) = setBool("autoSyncTime", v)
+
+    var autoDownloadEvents: Boolean
+        get() = bool("autoDlEvents", false)
+        set(v) = setBool("autoDlEvents", v)
+
+    var keepScreenOn: Boolean
+        get() = bool("keepScreenOn", true)
+        set(v) = setBool("keepScreenOn", v)
+
+    var lowLatency: Boolean
+        get() = bool("lowLatency", true)
+        set(v) = setBool("lowLatency", v)
+
+    var saveToGallery: Boolean
+        get() = bool("saveToGallery", false)
+        set(v) = setBool("saveToGallery", v)
+
+    /** auto | online | offline — which map the GPS track is drawn on. */
+    var mapMode: String
+        get() = str("mapMode", "auto")
+        set(v) = setStr("mapMode", v)
+
+    var lastHost: String
+        get() = str("lastHost", "")
+        set(v) = setStr("lastHost", v)
+
+    var lastProtocol: String
+        get() = str("lastProtocol", "")
+        set(v) = setStr("lastProtocol", v)
+}

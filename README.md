@@ -1,2 +1,193 @@
-# hoshyar-dashcam
-A free and open-source Android app for viewing and managing Wi-Fi dashcams. It is an alternative to vendor apps such as Viidure, with more features and no license, no ads, no account and no tracking.
+![Hoshyar Dashcam](docs/cover.jpg)
+
+# Hoshyar Dashcam
+
+[فارسی](README.fa.md) · **English**
+
+A **free and open-source Android app** for viewing and managing Wi-Fi dashcams. It is an alternative to vendor apps such as Viidure, with more features and **no license, no ads, no account and no tracking**.
+
+- Android 7.0 (API 24) or newer
+- Release APK of about 4 MB
+- Persian (right-to-left) and English interface
+- MIT license
+
+---
+
+## Features
+
+### Connecting to the camera
+
+- **Automatic camera detection.** Supported families:
+  - Novatek (`192.168.1.254`)
+  - Viidure-style cameras with the App API (`192.168.169.1`)
+  - HiSilicon / HiDvr (`192.168.0.1`)
+  - a generic RTSP/HTTP mode
+
+  The Wi-Fi gateway address is tried as well, and the last working camera is remembered.
+- **One-tap Wi-Fi join.** Enter the camera's Wi-Fi name and password once and the app joins it without leaving the app (Android 10+).
+- **Network binding.** The camera's Wi-Fi has no internet, so Android often routes traffic elsewhere. The app sends its camera traffic over that Wi-Fi anyway and notices when the link drops.
+- **Manual override.** A custom IP, a fixed protocol, or a custom live-stream URL for cameras that auto-detection misses.
+
+### Live view and remote control
+
+- RTSP (over TCP or UDP) and MJPEG live view, with a low-latency mode and fullscreen.
+- Several stream URLs are tried automatically, and you can switch the live source by hand.
+- Start/stop recording, take a photo with the camera, or save a snapshot of the live picture on the phone.
+
+### Memory card browser
+
+- Files are grouped as **normal**, **event / locked**, **parking** and **photo**, with thumbnails, card size and free space.
+- Front, rear and inside lenses are detected from file names.
+- Select several files to download or delete them in one go.
+- Clips can play straight from the camera card, without downloading first.
+
+### Downloads
+
+- A download queue that shows speed and progress.
+- Interrupted downloads resume where they stopped (HTTP Range).
+- **Event clips (crash / impact) can download automatically** as soon as you open the file list.
+- Downloads can optionally be copied to the phone gallery (`Movies/HoshyarDashcam`).
+
+### Video player
+
+- Speeds from 0.25× to 8×, frame-by-frame stepping, and frame snapshots.
+- A **GPS route on a map, synced with the video**, plus a speed badge, distance and **GPX export**.
+  - Reads the GPS data Novatek cameras embed in their MP4/MOV files.
+  - Reads side-car NMEA files (`.NMEA`, `.txt`, `.log`).
+- Opens dashcam videos from any file manager ("Open with…").
+
+### Day timeline
+
+All clips of a day appear on one time axis, the way a dashcam records them:
+
+- **Back-to-back playback** across clips, with one continuous clock.
+- **Drag to scrub, tap to jump, pinch to zoom** from seconds up to the whole day. Gaps where nothing was recorded snap to the next clip.
+- Colour-coded clips: **normal** (amber), **event / locked** (orange) and **parking** (blue). Photos appear as dots.
+- Previous / next clip, ±10 seconds, **jump to the next event**, and speeds from 0.5× to 8×.
+- Day chips, a **front / rear camera switch**, snapshots, fullscreen, and the GPS map for downloaded clips.
+- Damaged clips, such as the last one of a drive cut off when the ignition switches off, are skipped with a message. Playback stops if several clips in a row fail or the camera connection drops.
+- Works with downloaded files and with files still on the camera card. Open it from the Gallery, from Camera files, or from the player (it opens at that clip).
+
+### Offline maps
+
+- **Vector maps (Mapsforge) drawn on the phone itself.** The map works with no internet at all, including **while the phone is connected to the camera's Wi-Fi**.
+- Download maps in the app, with pause and resume:
+
+  | Region | Size |
+  |---|---|
+  | Iran | ~307 MB |
+  | Turkey | ~614 MB |
+  | Iraq | ~105 MB |
+  | Armenia | ~47 MB |
+  | Azerbaijan | ~56 MB |
+  | Turkmenistan | ~60 MB |
+  | Afghanistan | ~143 MB |
+  | Pakistan | ~198 MB |
+  | Persian Gulf states (Saudi Arabia, Kuwait, Bahrain, Qatar, UAE, Oman) | ~328 MB |
+
+- **Import any Mapsforge v5 `.map` file** for other countries.
+- Three map modes:
+  - *Automatic*: offline while connected to the camera or without internet, online otherwise.
+  - *Always online*: OpenStreetMap tiles.
+  - *Always offline*.
+
+### Camera settings
+
+- Resolution, loop recording length, WDR/HDR, exposure, motion detection, audio, date stamp, G-sensor and parking G-sensor, parking mode, time-lapse, and more. What you see depends on what the camera exposes over Wi-Fi.
+- Clock sync: on demand, or automatically on every connection.
+- Memory card format, behind two separate confirmation steps.
+
+### Gallery
+
+- Downloaded videos and photos in one place.
+- Share, save to the phone gallery, or delete.
+
+### Diagnostics
+
+- Send raw requests to the camera and read the full detection log.
+- Copy the result with one button, to report a camera that is not supported yet.
+
+---
+
+## Privacy
+
+- No account, no ads, no analytics.
+- No personal data leaves the phone. The internet is used only for maps.
+- Permissions, and why they are needed:
+  - **Location / Nearby Wi-Fi devices:** Android requires these to read the name of the connected Wi-Fi and to join the camera network. The app does not track your location.
+  - **Network / Wi-Fi state:** to detect and bind to the camera Wi-Fi.
+  - **Storage:** only on Android 9 and older, to save files to the gallery.
+
+---
+
+## Installation
+
+Download or build `app-release.apk` and install it on the phone. Installing from unknown sources must be allowed.
+
+## Quick start
+
+1. Turn on the camera's Wi-Fi.
+2. Connect the phone to it from Android's Wi-Fi settings, or tap **Join camera Wi-Fi** in the app. If Android warns about "no internet", choose to stay connected.
+3. Tap **Connect to camera**. The camera type is detected automatically.
+4. Browse **Camera files**, download clips, and watch them in the **Gallery** or on the **Timeline**.
+
+If the camera is not found, set the IP or protocol manually in **Settings** and check **Diagnostics**.
+
+**Tip:** download an offline map once, while you have internet (**Settings → Offline maps**). The GPS route will then show even while you are connected to the camera.
+
+---
+
+## Camera support status
+
+| Protocol | Status |
+|---|---|
+| **Novatek** (`?custom=1&cmd=NNNN`) | Based on community documentation (dashcamtalk). Tested against a simulated camera. |
+| **Viidure / App API** (`/app/...`) | Command names are a best effort and not yet confirmed on a real camera. Response parsing is lenient. |
+| **HiSilicon (HiDvr)** | The live URL `rtsp://IP:554/livestream/1` and direct file download are documented. CGI names are a best guess. |
+| **Generic** | Any camera with an RTSP stream or an HTML file listing. |
+
+If your camera does not fully work, open **Diagnostics**, tap **Copy**, and send the output together with the camera model so support can be added.
+
+---
+
+## Building from source
+
+Requirements: Android SDK (compileSdk 37.1) and JDK 17 or newer.
+
+```powershell
+.\gradlew.bat assembleRelease      # APK: app/build/outputs/apk/release/app-release.apk
+.\gradlew.bat testDebugUnitTest    # unit tests (GPS parser, timeline model)
+```
+
+The build uses Kotlin, Jetpack Compose (Material 3), Media3 ExoPlayer (with RTSP), OkHttp, Coil, osmdroid and Mapsforge.
+
+### Project layout
+
+```
+app/src/main/java/com/phanoos/hoshyardashcam/
+├── cam/    Camera protocols (Novatek, App API, HiSilicon, generic) and auto-detection
+├── net/    HTTP client and camera Wi-Fi join / network binding
+├── data/   Settings, downloads, local media, offline maps, timeline model
+├── gps/    GPS extraction from Novatek MP4/MOV and NMEA files
+└── ui/     Compose screens: live, files, gallery, player, timeline, maps, settings
+```
+
+---
+
+## Known limitations
+
+- While the phone is on the camera's Wi-Fi, the online map cannot load because that network has no internet. Install an offline map to see maps in this state.
+- Seeking within clips that play straight from the camera card lands on the nearest keyframe, up to about a second off. This keeps the camera from being flooded with requests.
+- The release build is signed with the debug key. That is fine for direct installation, but publishing to a store needs your own signing key.
+
+---
+
+## License
+
+**MIT**: free to use, modify and distribute. See [LICENSE](LICENSE).
+
+Third-party components:
+
+- AndroidX / Jetpack Compose, Media3 ExoPlayer, OkHttp, Coil, osmdroid: Apache 2.0
+- Mapsforge and osmdroid-mapsforge: LGPLv3
+- Map data: © OpenStreetMap contributors (ODbL). Offline map files come from download.mapsforge.org and its mirrors.
