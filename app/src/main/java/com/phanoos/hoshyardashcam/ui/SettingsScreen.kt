@@ -424,6 +424,9 @@ fun DebugScreen(vm: AppViewModel) {
 
 // ---------------- About ----------------
 
+private const val GITHUB_USER = "shahriarnat"
+private const val GITHUB_REPO = "shahriarnat/hoshyar-dashcam"
+
 @Composable
 fun AboutScreen(vm: AppViewModel) {
     Column(Modifier.fillMaxSize()) {
@@ -437,6 +440,32 @@ fun AboutScreen(vm: AppViewModel) {
             Text(stringResource(R.string.features_title), style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(8.dp))
             Text(stringResource(R.string.features_list), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(16.dp))
+            val uri = androidx.compose.ui.platform.LocalUriHandler.current
+            Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
+                Column(Modifier.padding(16.dp)) {
+                    Text(stringResource(R.string.developer), style = MaterialTheme.typography.titleMedium)
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        ltr("github.com/$GITHUB_USER"),
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.clickable { uri.openUri("https://github.com/$GITHUB_USER") }.padding(vertical = 4.dp),
+                    )
+                    Text(
+                        ltr("github.com/$GITHUB_REPO"),
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.clickable { uri.openUri("https://github.com/$GITHUB_REPO") }.padding(vertical = 4.dp),
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(stringResource(R.string.report_bug_text), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.height(10.dp))
+                    Button(onClick = { uri.openUri("https://github.com/$GITHUB_REPO/issues/new") }) {
+                        Icon(Icons.Filled.BugReport, null)
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.report_bug))
+                    }
+                }
+            }
             Spacer(Modifier.height(16.dp))
             Text(stringResource(R.string.licenses_text), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }

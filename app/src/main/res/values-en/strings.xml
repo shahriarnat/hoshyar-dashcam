@@ -167,8 +167,8 @@
 
     <string name="about_text">Hoshyar Dashcam is a completely free and open-source app to view and manage Wi-Fi dashcams. No ads, no account, no license, and no personal data sent anywhere; the internet is used only for maps.</string>
     <string name="features_title">Features</string>
-    <string name="features_list">• Automatic camera detection (Novatek, Viidure, HiSilicon, generic)\n• One-tap join of the camera Wi-Fi without leaving the app\n• Low-latency live view, fullscreen and snapshots\n• Remote start/stop recording and photo\n• Browse normal/event/parking/photo files with thumbnails\n• Batch download with resume\n• Automatic download of crash/event videos\n• Play straight from the camera card\n• Player with 0.25× to 8× speed and frame stepping\n• GPS route on a map synced with the video, speed and distance\n• Export route as GPX\n• Camera settings, clock sync and card format\n• Gallery with share and save to phone gallery\n• Open dashcam videos from a file manager\n• Diagnostics for unknown cameras\n• Persian and English interface</string>
-    <string name="licenses_text">All libraries are free and open source: AndroidX and Jetpack Compose, Media3 ExoPlayer, OkHttp, Coil (Apache 2.0) and osmdroid with OpenStreetMap maps (© OpenStreetMap contributors, ODbL).</string>
+    <string name="features_list">• Automatic camera detection (Novatek, Viidure, HiSilicon, generic)\n• One-tap join of the camera Wi-Fi without leaving the app\n• Low-latency live view, fullscreen and snapshots\n• Remote start/stop recording and photo\n• Browse normal/event/parking/photo files with thumbnails\n• Batch download with resume\n• Automatic download of crash/event videos\n• Play straight from the camera card\n• Player with 0.25× to 8× speed and frame stepping\n• GPS route on a map synced with the video, speed and distance\n• Export route as GPX\n• Day timeline: back-to-back playback, event markers, front/rear\n• Offline maps (Iran and neighbors) that work on the camera Wi-Fi\n• Camera settings, clock sync and card format\n• Gallery with share and save to phone gallery\n• Open dashcam videos from a file manager\n• Diagnostics for unknown cameras\n• Persian and English interface</string>
+    <string name="licenses_text">All libraries are free and open source: AndroidX and Jetpack Compose, Media3 ExoPlayer, OkHttp, Coil (Apache 2.0) and osmdroid with OpenStreetMap maps (© OpenStreetMap contributors, ODbL); Mapsforge and osmdroid-mapsforge (LGPLv3).</string>
     <!-- Offline maps -->
     <string name="map_offline">Offline map</string>
     <string name="map_online">Online map</string>
@@ -211,7 +211,8 @@
     <string name="map_region_turkmenistan">Turkmenistan</string>
     <string name="map_region_afghanistan">Afghanistan</string>
     <string name="map_region_pakistan">Pakistan</string>
-    <string name="map_region_gcc">Persian Gulf states (Saudi Arabia, Kuwait, Bahrain, Qatar, UAE, Oman)</string>    <!-- Timeline -->
+    <string name="map_region_gcc">Persian Gulf states (Saudi Arabia, Kuwait, Bahrain, Qatar, UAE, Oman)</string>
+    <!-- Timeline -->
     <string name="timeline">Timeline</string>
     <string name="timeline_empty">No videos with a valid date to show on the timeline.</string>
     <string name="prev_clip">Previous clip</string>
@@ -222,4 +223,6 @@
     <string name="next_event">Next event</string>
     <string name="clip_skipped">Clip %1$s could not be played and was skipped.</string>
     <string name="clip_error">Clip %1$s cannot be played.</string>
-</resources>
+    <string name="developer">Developer</string>
+    <string name="report_bug_text">Found a bug or have an idea? Please open an issue on GitHub. Include your camera model and the output of the Diagnostics screen.</string>
+    <string name="report_bug">Report a bug (issue)</string></resources>

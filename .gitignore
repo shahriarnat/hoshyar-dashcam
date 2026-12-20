@@ -15,6 +15,7 @@ local.properties
 # ---- Android Studio / IntelliJ ----
 *.iml
 # Per-user files; the shared project settings in .idea/ stay tracked
+/.idea/
 /.idea/caches/
 /.idea/libraries/
 /.idea/modules.xml
