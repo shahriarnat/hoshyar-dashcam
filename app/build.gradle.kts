@@ -67,3 +67,10 @@ dependencies {
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(libs.androidx.junit)
 }
+
+tasks.register("compileJava") {
+    group = "build"
+    description = "Alias task to resolve ambiguous compileJava task execution in Android project."
+    dependsOn("compileDebugJavaWithJavac")
+}
+
