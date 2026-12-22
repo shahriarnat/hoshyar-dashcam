@@ -315,6 +315,9 @@ fun DownloadsScreen(vm: AppViewModel) {
     val list = dl.values.toList().sortedBy { it.status.ordinal }
     Column(Modifier.fillMaxSize()) {
         TopBar(stringResource(R.string.downloads), { vm.back() }) {
+            if (list.any { it.status == DlStatus.FAILED }) {
+                IconButton(onClick = { vm.downloads.retryFailed() }) { Icon(Icons.Filled.Refresh, stringResource(R.string.retry_failed)) }
+            }
             IconButton(onClick = { vm.downloads.cancelAll() }) { Icon(Icons.Filled.Close, stringResource(R.string.cancel_all)) }
             IconButton(onClick = { vm.downloads.clearFinished() }) { Icon(Icons.Filled.Delete, stringResource(R.string.clear_finished)) }
         }
@@ -329,7 +332,7 @@ fun DownloadsScreen(vm: AppViewModel) {
                         Text(ltr(d.file.name), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         val status = when (d.status) {
                             DlStatus.QUEUED -> stringResource(R.string.dl_queued)
-                            DlStatus.RUNNING -> "${fmtSize(d.done)} / ${fmtSize(d.total)} · ${fmtSize(d.bytesPerSec)}/s"
+                            DlStatus.RUNNING -> if (d.waiting) stringResource(R.string.dl_waiting) else "${fmtSize(d.done)} / ${fmtSize(d.total)} · ${fmtSize(d.bytesPerSec)}/s"
                             DlStatus.DONE -> stringResource(R.string.downloaded)
                             DlStatus.FAILED -> stringResource(R.string.dl_failed) + (d.error?.let { ": $it" } ?: "")
                             DlStatus.CANCELED -> stringResource(R.string.dl_canceled)

@@ -7,6 +7,7 @@ import coil3.SingletonImageLoader
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.crossfade
 import coil3.video.VideoFrameDecoder
+import com.phanoos.hoshyardashcam.data.DownloadNotifier
 import com.phanoos.hoshyardashcam.data.Downloads
 import com.phanoos.hoshyardashcam.data.LocalMedia
 import com.phanoos.hoshyardashcam.data.OfflineMaps
@@ -17,6 +18,7 @@ import org.osmdroid.config.Configuration
 
 class HoshyarApp : Application(), SingletonImageLoader.Factory {
     lateinit var prefs: Prefs
+    lateinit var profiles: com.phanoos.hoshyardashcam.data.CameraProfiles
         private set
     lateinit var media: LocalMedia
         private set
@@ -26,14 +28,18 @@ class HoshyarApp : Application(), SingletonImageLoader.Factory {
         private set
     lateinit var maps: OfflineMaps
         private set
+    lateinit var downloadNotifier: DownloadNotifier
+        private set
 
     override fun onCreate() {
         super.onCreate()
         prefs = Prefs(this)
+        profiles = com.phanoos.hoshyardashcam.data.CameraProfiles(this)
         media = LocalMedia(this)
-        downloads = Downloads(this, media, prefs)
         wifi = WifiBinder(this)
+        downloads = Downloads(this, media, prefs, wifi)
         maps = OfflineMaps(this)
+        downloadNotifier = DownloadNotifier(this).also { it.watch() }
         // Mapsforge needs its Android graphics factory before any offline tile source is created.
         runCatching { org.osmdroid.mapsforge.MapsForgeTileSource.createInstance(this) }
         Configuration.getInstance().apply {

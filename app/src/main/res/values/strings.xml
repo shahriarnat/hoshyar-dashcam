@@ -32,7 +32,10 @@
     <string name="status_detecting">در حال جستجوی دوربین…</string>
     <string name="err_no_wifi">به وای‌فای دوربین وصل نیستید. ابتدا گوشی را به وای‌فای دوربین وصل کنید یا «اتصال به وای‌فای دوربین» را بزنید.</string>
     <string name="err_join_failed">اتصال به %1$s ناموفق بود. نام و رمز وای‌فای را بررسی کنید.</string>
-    <string name="err_no_camera">دوربینی پیدا نشد. اگر به وای‌فای دوربین وصل هستید، در تنظیمات IP یا پروتکل را دستی وارد کنید و صفحه «عیب‌یابی» را ببینید.</string>
+    <string name="err_no_camera">هیچ دوربینی در این وای‌فای جواب نداد، با اینکه همهٔ آدرس‌ها امتحان شد. مطمئن شوید گوشی به وای‌فای خود دوربین وصل است. اگر وصل است، صفحه «عیب‌یابی» را باز کنید، گزارش را کپی کنید و همراه گزارش باگ بفرستید.</string>
+    <string name="searched_wifi">وای‌فای جستجوشده: %1$s</string>
+    <string name="status_scanning">در حال جستجوی همهٔ آدرس‌های این وای‌فای…</string>
+    <string name="err_local_network">اندروید دسترسی به دوربین را بسته است. در تنظیمات گوشی، مجوز «دستگاه‌های نزدیک» (شبکه محلی) را برای این برنامه فعال کنید و دوباره امتحان کنید.</string>
     <string name="err_lost">ارتباط با دوربین قطع شد.</string>
     <string name="connect_hint">گوشی را به وای‌فای دوربین وصل کنید و دکمه اتصال را بزنید.</string>
     <string name="connect_camera">اتصال به دوربین</string>
@@ -41,7 +44,7 @@
     <string name="open_wifi_settings">باز کردن تنظیمات وای‌فای گوشی</string>
     <string name="wifi_ssid">نام وای‌فای (SSID)</string>
     <string name="wifi_password">رمز وای‌فای</string>
-    <string name="connect_steps">۱. وای‌فای دوربین را روشن کنید.\n۲. گوشی را به آن وصل کنید (اگر اندروید گفت «اینترنت ندارد»، گزینه «ماندن در این شبکه» را بزنید).\n۳. «اتصال به دوربین» را بزنید؛ برنامه نوع دوربین را خودکار تشخیص می‌دهد.\n\nپشتیبانی: Novatek، دوربین‌های Viidure (App API)، HiSilicon (HiDvr) و حالت عمومی RTSP/HTTP.</string>
+    <string name="connect_steps">۱. وای‌فای دوربین را روشن کنید.\n۲. گوشی را به آن وصل کنید (اگر اندروید گفت «اینترنت ندارد»، گزینه «ماندن در این شبکه» را بزنید).\n۳. «اتصال به دوربین» را بزنید؛ برنامه نوع دوربین را خودکار تشخیص می‌دهد.\n۴. «ذخیره دوربین» را بزنید تا دفعهٔ بعد فقط با لمس نامش وصل شوید.\n\nپشتیبانی: Novatek، دوربین‌های Viidure (App API)، HiSilicon (HiDvr) و حالت عمومی RTSP/HTTP.</string>
 
     <!-- Live -->
     <string name="live_failed">پخش زنده برقرار نشد</string>
@@ -78,6 +81,7 @@
     <string name="unknown_date">تاریخ نامشخص</string>
     <string name="delete_from_camera">حذف از کارت دوربین</string>
     <string name="delete_from_camera_text">%1$d فایل برای همیشه از کارت حافظه دوربین حذف می‌شود. این کار قابل بازگشت نیست.</string>
+    <string name="dl_waiting">در انتظار دوربین…</string>
     <string name="dl_queued">در صف دانلود</string>
     <string name="dl_failed">دانلود ناموفق</string>
     <string name="dl_canceled">لغو شد</string>
@@ -88,6 +92,13 @@
     <string name="lens_inside">داخل</string>
     <string name="files_need_connection">برای دیدن فایل‌های کارت حافظه ابتدا به دوربین وصل شوید.</string>
     <string name="cancel_all">لغو همه</string>
+    <string name="retry_failed">تلاش دوباره برای ناموفق‌ها</string>
+    <string name="notif_downloading">دانلود %1$d از %2$d</string>
+    <string name="notif_done">%1$d فایل دانلود شد</string>
+    <string name="notif_failed">%1$d فایل دانلود نشد. برای دیدن آن‌ها لمس کنید.</string>
+    <string name="notif_map">نقشه آفلاین: %1$s</string>
+    <string name="notif_map_done">نقشه %1$s آماده است</string>
+    <string name="notif_map_failed">نقشه %1$s دانلود نشد</string>
     <string name="clear_finished">پاک کردن تمام‌شده‌ها</string>
     <string name="no_downloads">دانلودی وجود ندارد.</string>
     <string name="msg_dl_queued">%1$d فایل به صف دانلود اضافه شد</string>
@@ -126,7 +137,7 @@
     <string name="proto_generic">عمومی (RTSP / HTTP)</string>
     <string name="camera_wifi">وای‌فای دوربین (اتصال یک‌لمسی)</string>
     <string name="custom_ip">IP دوربین (اختیاری)</string>
-    <string name="custom_ip_hint">خالی = خودکار</string>
+    <string name="custom_ip_hint">خالی = خودکار؛ رنج مثل 192.168.0.0/24 هم می‌شود</string>
     <string name="custom_live">آدرس پخش زنده دلخواه (اختیاری)</string>
     <string name="rtsp_tcp">RTSP از طریق TCP</string>
     <string name="rtsp_tcp_desc">پایدارتر روی بیشتر دوربین‌ها؛ اگر تصویر نیامد خاموشش کنید</string>
@@ -176,7 +187,7 @@
     <!-- About -->
     <string name="about_text">هوشیار دش‌کم یک نرم‌افزار کاملاً رایگان و متن‌باز برای مشاهده و مدیریت دوربین‌های خودرو (دش‌کم) از طریق وای‌فای است. بدون تبلیغات، بدون حساب کاربری، بدون لایسنس و بدون ارسال هیچ داده شخصی؛ اینترنت فقط برای نقشه استفاده می‌شود.</string>
     <string name="features_title">امکانات</string>
-    <string name="features_list">• تشخیص خودکار دوربین (Novatek، Viidure، HiSilicon و عمومی)\n• اتصال یک‌لمسی به وای‌فای دوربین بدون خروج از برنامه\n• پخش زنده با تأخیر کم، تمام‌صفحه و عکس از تصویر\n• شروع/توقف ضبط و عکس‌برداری از راه دور\n• مرور فایل‌ها به تفکیک عادی/رویداد/پارک/عکس با پیش‌نمایش\n• دانلود گروهی با ادامه دانلود قطع‌شده\n• دانلود خودکار فیلم‌های تصادف/رویداد\n• پخش مستقیم از کارت دوربین بدون دانلود\n• پخش‌کننده با سرعت ۰٫۲۵ تا ۸ برابر و حرکت فریم به فریم\n• نمایش مسیر GPS روی نقشه همگام با ویدیو، سرعت و مسافت\n• خروجی مسیر به GPX\n• تایم‌لاین روزانه: پخش پشت‌سرهم، نشانه رویدادها، دوربین جلو/عقب\n• نقشه آفلاین (ایران و کشورهای همسایه) که روی وای‌فای دوربین هم کار می‌کند\n• تنظیمات دوربین، همگام‌سازی ساعت و فرمت کارت\n• گالری با اشتراک‌گذاری و ذخیره در گالری گوشی\n• باز کردن فیلم‌های دش‌کم از مدیر فایل\n• ابزار عیب‌یابی برای دوربین‌های ناشناخته\n• رابط فارسی و انگلیسی</string>
+    <string name="features_list">• تشخیص خودکار دوربین (Novatek، Viidure، HiSilicon و عمومی)\n• اتصال یک‌لمسی به وای‌فای دوربین بدون خروج از برنامه\n• چند دوربین: ذخیره وای‌فای، IP، پروتکل و رمز هر دوربین با یک نام\n• پخش زنده با تأخیر کم، تمام‌صفحه و عکس از تصویر\n• شروع/توقف ضبط و عکس‌برداری از راه دور\n• مرور فایل‌ها به تفکیک عادی/رویداد/پارک/عکس با پیش‌نمایش\n• دانلود گروهی با ادامه دانلود قطع‌شده\n• دانلود خودکار فیلم‌های تصادف/رویداد\n• پخش مستقیم از کارت دوربین بدون دانلود\n• پخش‌کننده با سرعت ۰٫۲۵ تا ۸ برابر و حرکت فریم به فریم\n• نمایش مسیر GPS روی نقشه همگام با ویدیو، سرعت و مسافت\n• خروجی مسیر به GPX\n• تایم‌لاین روزانه: پخش پشت‌سرهم، نشانه رویدادها، دوربین جلو/عقب\n• نقشه آفلاین (ایران و کشورهای همسایه) که روی وای‌فای دوربین هم کار می‌کند\n• تنظیمات دوربین، همگام‌سازی ساعت و فرمت کارت\n• گالری با اشتراک‌گذاری و ذخیره در گالری گوشی\n• باز کردن فیلم‌های دش‌کم از مدیر فایل\n• ابزار عیب‌یابی برای دوربین‌های ناشناخته\n• رابط فارسی و انگلیسی</string>
     <string name="licenses_text">کتابخانه‌های استفاده‌شده همگی متن‌باز و رایگان هستند: AndroidX و Jetpack Compose، Media3 ExoPlayer، OkHttp، Coil (Apache 2.0) و osmdroid با نقشه OpenStreetMap (© مشارکت‌کنندگان OpenStreetMap، ODbL)؛ Mapsforge و osmdroid-mapsforge (LGPLv3).</string>
     <!-- Offline maps -->
     <string name="map_offline">نقشه آفلاین</string>
@@ -234,4 +245,32 @@
     <string name="clip_error">ویدیوی \u2066%1$s\u2069 قابل پخش نیست.</string>
     <string name="developer">توسعه‌دهنده</string>
     <string name="report_bug_text">اگر باگی دیدید یا پیشنهادی دارید، لطفاً در GitHub یک Issue ثبت کنید. مدل دوربین و خروجی صفحه «عیب‌یابی» را هم بنویسید.</string>
-    <string name="report_bug">گزارش باگ (Issue)</string></resources>
+    <string name="report_bug">گزارش باگ (Issue)</string>
+    <!-- Camera profiles -->
+    <string name="saved_cameras">دوربین‌های ذخیره‌شده</string>
+    <string name="saved_cameras_desc">وای‌فای، IP، پروتکل و رمز هر دوربین با یک نام</string>
+    <string name="add_camera">افزودن دوربین</string>
+    <string name="sec_camera_wifi">وای‌فای دوربین</string>
+    <string name="new_camera">دوربین جدید</string>
+    <string name="edit_camera">ویرایش دوربین</string>
+    <string name="profile_name">نام پروفایل</string>
+    <string name="profile_name_hint">مثلاً دوربین جلوی ماشین</string>
+    <string name="profile_default_name">دوربین من</string>
+    <string name="camera_login">ورود به دوربین (اختیاری)</string>
+    <string name="camera_login_hint">فقط برای دوربین‌هایی که نام کاربری و رمز می‌خواهند (پخش زنده RTSP یا ورود وب). این اطلاعات فقط برای همین دوربین فرستاده می‌شود.</string>
+    <string name="username">نام کاربری</string>
+    <string name="password">رمز عبور</string>
+    <string name="show_password">نمایش رمز</string>
+    <string name="hide_password">پنهان کردن رمز</string>
+    <string name="save">ذخیره</string>
+    <string name="edit">ویرایش</string>
+    <string name="delete_camera_q">«%1$s» حذف شود؟</string>
+    <string name="delete_camera_text">وای‌فای، IP و اطلاعات ورود ذخیره‌شدهٔ این دوربین پاک می‌شود.</string>
+    <string name="msg_profile_saved">«%1$s» ذخیره شد</string>
+    <string name="msg_profile_deleted">«%1$s» حذف شد</string>
+    <string name="save_this_camera">ذخیره دوربین</string>
+    <string name="save_this_camera_desc">این دوربین را با یک نام ذخیره کنید تا دفعهٔ بعد بدون وارد کردن دوباره با یک لمس وصل شوید.</string>
+    <string name="no_saved_cameras">هنوز دوربینی ذخیره نشده. یک دوربین اضافه کنید، یا پس از اتصال «ذخیره دوربین» را بزنید.</string>
+    <string name="connect_auto">جستجوی خودکار دوربین</string>
+    <string name="last_found">آخرین اتصال: %1$s</string>
+</resources>

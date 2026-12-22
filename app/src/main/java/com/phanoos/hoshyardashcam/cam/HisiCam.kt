@@ -15,8 +15,9 @@ class HisiCam(host: String, private val phoneIp: () -> String?) : HttpCam(host) 
 
     private var recordingKnown: Boolean? = null
 
+    // Some firmwares leave out "var": softversion="1.0.2";
     private fun vars(s: String): Map<String, String> =
-        Regex("var\\s+(\\w+)\\s*=\\s*\"?([^\";]*)\"?\\s*;").findAll(s).associate { it.groupValues[1] to it.groupValues[2] }
+        Regex("(?:var\\s+)?\\b(\\w+)\\s*=\\s*\"?([^\";\\r\\n]*)\"?").findAll(s).associate { it.groupValues[1] to it.groupValues[2].trim() }
 
     private suspend fun cgi(name: String, query: String = ""): String? =
         textOrNull("/cgi-bin/hisnet/$name.cgi" + if (query.isNotEmpty()) "?$query" else "")
@@ -29,8 +30,10 @@ class HisiCam(host: String, private val phoneIp: () -> String?) : HttpCam(host) 
     override suspend fun probe(): DeviceInfo? {
         register()
         val attr = cgi("getdeviceattr") ?: cgi("getdevattr") ?: return null
+        // Home routers answer any address with a page of their own: only plain name="value" text is a camera.
+        if ('<' in attr || '{' in attr) return null
         val v = vars(attr)
-        if (v.isEmpty() && !attr.contains("var", true)) return null
+        if (v.isEmpty()) return null
         return DeviceInfo(
             protocolName, host,
             model = v["model"] ?: v["devicename"] ?: "HiDvr",
@@ -42,7 +45,7 @@ class HisiCam(host: String, private val phoneIp: () -> String?) : HttpCam(host) 
     override suspend fun liveSources() = listOf(
         LiveSource("rtsp://$host:554/livestream/1", LiveType.RTSP),
         LiveSource("rtsp://$host:554/livestream/12", LiveType.RTSP),
-        LiveSource("rtsp://$host/livestream/1", LiveType.RTSP),
+        LiveSource("rtsp://$host:554/livestream/11", LiveType.RTSP),
     )
 
     override suspend fun startLive() {

@@ -23,6 +23,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.ContentCopy
@@ -103,6 +104,7 @@ fun SettingsScreen(vm: AppViewModel) {
             NavRow(Icons.Filled.BugReport, stringResource(R.string.diagnostics), stringResource(R.string.diagnostics_desc)) { vm.open(Overlay.Debug) }
 
             SectionTitle(stringResource(R.string.sec_connection))
+            NavRow(Icons.Filled.Videocam, stringResource(R.string.saved_cameras), stringResource(R.string.saved_cameras_desc)) { vm.open(Overlay.Profiles) }
             ListItem(
                 headlineContent = { Text(stringResource(R.string.protocol)) },
                 supportingContent = { Text(protocolLabel(protocol)) },

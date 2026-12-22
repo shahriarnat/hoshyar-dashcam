@@ -37,6 +37,7 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import com.phanoos.hoshyardashcam.cam.LiveSource
 import com.phanoos.hoshyardashcam.cam.LiveType
 import com.phanoos.hoshyardashcam.net.Net
+import com.phanoos.hoshyardashcam.net.withUserInfo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
@@ -69,11 +70,13 @@ fun LiveStreamView(
     grabber: FrameGrabber,
     onState: (LiveState) -> Unit,
     modifier: Modifier = Modifier,
+    /** Camera login (user to password) for RTSP; HTTP logins go through [Net]'s authenticator. */
+    login: Pair<String, String>? = null,
 ) {
     Box(modifier.background(Color.Black), contentAlignment = Alignment.Center) {
         when (source.type) {
             LiveType.MJPEG -> MjpegView(source.url, epoch, grabber, onState)
-            else -> ExoLiveView(source, epoch, forceTcp, lowLatency, muted, grabber, onState)
+            else -> ExoLiveView(source, epoch, forceTcp, lowLatency, muted, grabber, onState, login)
         }
     }
 }
@@ -88,11 +91,12 @@ private fun ExoLiveView(
     muted: Boolean,
     grabber: FrameGrabber,
     onState: (LiveState) -> Unit,
+    login: Pair<String, String>?,
 ) {
     val context = LocalContext.current
     val stateCb by rememberUpdatedState(onState)
     var ratio by remember { mutableFloatStateOf(16f / 9f) }
-    val player = remember(source.url, epoch, forceTcp, lowLatency) {
+    val player = remember(source.url, epoch, forceTcp, lowLatency, login) {
         val load = if (lowLatency) {
             DefaultLoadControl.Builder()
                 .setBufferDurationsMs(300, 1500, 100, 100)
@@ -100,8 +104,9 @@ private fun ExoLiveView(
                 .build()
         } else DefaultLoadControl()
         ExoPlayer.Builder(context).setLoadControl(load).build().apply {
-            val item = MediaItem.fromUri(source.url)
             if (source.type == LiveType.RTSP) {
+                // The login only goes into the URI handed to the player: never shown or logged.
+                val item = MediaItem.fromUri(login?.let { withUserInfo(source.url, it.first, it.second) } ?: source.url)
                 setMediaSource(
                     RtspMediaSource.Factory()
                         .setForceUseRtpTcp(forceTcp)
@@ -109,7 +114,7 @@ private fun ExoLiveView(
                         .createMediaSource(item),
                 )
             } else {
-                setMediaSource(DefaultMediaSourceFactory(context).createMediaSource(item))
+                setMediaSource(DefaultMediaSourceFactory(context).createMediaSource(MediaItem.fromUri(source.url)))
             }
             playWhenReady = true
             prepare()

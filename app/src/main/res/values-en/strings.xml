@@ -30,7 +30,10 @@
     <string name="status_detecting">Looking for the camera…</string>
     <string name="err_no_wifi">You are not on the camera\'s Wi-Fi. Connect the phone to the camera Wi-Fi first, or tap \"Join camera Wi-Fi\".</string>
     <string name="err_join_failed">Could not join %1$s. Check the Wi-Fi name and password.</string>
-    <string name="err_no_camera">No camera found. If you are on the camera Wi-Fi, set the IP or protocol manually in Settings and check Diagnostics.</string>
+    <string name="err_no_camera">No camera answered on this Wi-Fi, although every address was tried. Check that the phone is on the camera\'s Wi-Fi. If it is, open Diagnostics, copy the log and send it with a bug report.</string>
+    <string name="searched_wifi">Searched Wi-Fi: %1$s</string>
+    <string name="status_scanning">Searching every address on this Wi-Fi…</string>
+    <string name="err_local_network">Android is blocking access to the camera. Allow the \"Nearby devices\" (local network) permission for this app in the phone\'s settings, then try again.</string>
     <string name="err_lost">Lost connection to the camera.</string>
     <string name="connect_hint">Connect the phone to the camera\'s Wi-Fi, then tap Connect.</string>
     <string name="connect_camera">Connect to camera</string>
@@ -39,7 +42,7 @@
     <string name="open_wifi_settings">Open phone Wi-Fi settings</string>
     <string name="wifi_ssid">Wi-Fi name (SSID)</string>
     <string name="wifi_password">Wi-Fi password</string>
-    <string name="connect_steps">1. Turn on the camera Wi-Fi.\n2. Connect the phone to it (if Android says \"no internet\", choose to stay connected).\n3. Tap \"Connect to camera\" – the camera type is detected automatically.\n\nSupported: Novatek, Viidure cameras (App API), HiSilicon (HiDvr) and a generic RTSP/HTTP mode.</string>
+    <string name="connect_steps">1. Turn on the camera Wi-Fi.\n2. Connect the phone to it (if Android says \"no internet\", choose to stay connected).\n3. Tap \"Connect to camera\" – the camera type is detected automatically.\n4. Tap \"Save camera\" to keep it: next time, just tap its name.\n\nSupported: Novatek, Viidure cameras (App API), HiSilicon (HiDvr) and a generic RTSP/HTTP mode.</string>
 
     <string name="live_failed">Live view could not start</string>
     <string name="stream_source">Live source</string>
@@ -74,6 +77,7 @@
     <string name="unknown_date">Unknown date</string>
     <string name="delete_from_camera">Delete from camera card</string>
     <string name="delete_from_camera_text">%1$d file(s) will be permanently deleted from the camera\'s memory card. This cannot be undone.</string>
+    <string name="dl_waiting">Waiting for the camera…</string>
     <string name="dl_queued">Queued</string>
     <string name="dl_failed">Download failed</string>
     <string name="dl_canceled">Canceled</string>
@@ -84,6 +88,13 @@
     <string name="lens_inside">Inside</string>
     <string name="files_need_connection">Connect to the camera to see the files on its memory card.</string>
     <string name="cancel_all">Cancel all</string>
+    <string name="retry_failed">Retry failed downloads</string>
+    <string name="notif_downloading">Downloading %1$d of %2$d</string>
+    <string name="notif_done">%1$d file(s) downloaded</string>
+    <string name="notif_failed">%1$d file(s) failed. Tap to see them.</string>
+    <string name="notif_map">Offline map: %1$s</string>
+    <string name="notif_map_done">Map of %1$s is ready</string>
+    <string name="notif_map_failed">Map of %1$s was not downloaded</string>
     <string name="clear_finished">Clear finished</string>
     <string name="no_downloads">No downloads.</string>
     <string name="msg_dl_queued">%1$d file(s) added to downloads</string>
@@ -119,7 +130,7 @@
     <string name="proto_generic">Generic (RTSP / HTTP)</string>
     <string name="camera_wifi">Camera Wi-Fi (one-tap join)</string>
     <string name="custom_ip">Camera IP (optional)</string>
-    <string name="custom_ip_hint">Empty = automatic</string>
+    <string name="custom_ip_hint">Empty = automatic; a range like 192.168.0.0/24 also works</string>
     <string name="custom_live">Custom live URL (optional)</string>
     <string name="rtsp_tcp">RTSP over TCP</string>
     <string name="rtsp_tcp_desc">More stable on most cameras; turn off if there is no picture</string>
@@ -167,7 +178,7 @@
 
     <string name="about_text">Hoshyar Dashcam is a completely free and open-source app to view and manage Wi-Fi dashcams. No ads, no account, no license, and no personal data sent anywhere; the internet is used only for maps.</string>
     <string name="features_title">Features</string>
-    <string name="features_list">• Automatic camera detection (Novatek, Viidure, HiSilicon, generic)\n• One-tap join of the camera Wi-Fi without leaving the app\n• Low-latency live view, fullscreen and snapshots\n• Remote start/stop recording and photo\n• Browse normal/event/parking/photo files with thumbnails\n• Batch download with resume\n• Automatic download of crash/event videos\n• Play straight from the camera card\n• Player with 0.25× to 8× speed and frame stepping\n• GPS route on a map synced with the video, speed and distance\n• Export route as GPX\n• Day timeline: back-to-back playback, event markers, front/rear\n• Offline maps (Iran and neighbors) that work on the camera Wi-Fi\n• Camera settings, clock sync and card format\n• Gallery with share and save to phone gallery\n• Open dashcam videos from a file manager\n• Diagnostics for unknown cameras\n• Persian and English interface</string>
+    <string name="features_list">• Automatic camera detection (Novatek, Viidure, HiSilicon, generic)\n• One-tap join of the camera Wi-Fi without leaving the app\n• Several cameras: save each one\'s Wi-Fi, IP, protocol and login under a name\n• Low-latency live view, fullscreen and snapshots\n• Remote start/stop recording and photo\n• Browse normal/event/parking/photo files with thumbnails\n• Batch download with resume\n• Automatic download of crash/event videos\n• Play straight from the camera card\n• Player with 0.25× to 8× speed and frame stepping\n• GPS route on a map synced with the video, speed and distance\n• Export route as GPX\n• Day timeline: back-to-back playback, event markers, front/rear\n• Offline maps (Iran and neighbors) that work on the camera Wi-Fi\n• Camera settings, clock sync and card format\n• Gallery with share and save to phone gallery\n• Open dashcam videos from a file manager\n• Diagnostics for unknown cameras\n• Persian and English interface</string>
     <string name="licenses_text">All libraries are free and open source: AndroidX and Jetpack Compose, Media3 ExoPlayer, OkHttp, Coil (Apache 2.0) and osmdroid with OpenStreetMap maps (© OpenStreetMap contributors, ODbL); Mapsforge and osmdroid-mapsforge (LGPLv3).</string>
     <!-- Offline maps -->
     <string name="map_offline">Offline map</string>
@@ -225,4 +236,32 @@
     <string name="clip_error">Clip %1$s cannot be played.</string>
     <string name="developer">Developer</string>
     <string name="report_bug_text">Found a bug or have an idea? Please open an issue on GitHub. Include your camera model and the output of the Diagnostics screen.</string>
-    <string name="report_bug">Report a bug (issue)</string></resources>
+    <string name="report_bug">Report a bug (issue)</string>
+    <!-- Camera profiles -->
+    <string name="saved_cameras">Saved cameras</string>
+    <string name="saved_cameras_desc">Wi-Fi, IP, protocol and login of each camera, under a name</string>
+    <string name="add_camera">Add camera</string>
+    <string name="sec_camera_wifi">Camera Wi-Fi</string>
+    <string name="new_camera">New camera</string>
+    <string name="edit_camera">Edit camera</string>
+    <string name="profile_name">Profile name</string>
+    <string name="profile_name_hint">e.g. Front car camera</string>
+    <string name="profile_default_name">My camera</string>
+    <string name="camera_login">Camera login (optional)</string>
+    <string name="camera_login_hint">Only for cameras that ask for a username and password (RTSP live view or web login). It is sent to this camera only.</string>
+    <string name="username">Username</string>
+    <string name="password">Password</string>
+    <string name="show_password">Show password</string>
+    <string name="hide_password">Hide password</string>
+    <string name="save">Save</string>
+    <string name="edit">Edit</string>
+    <string name="delete_camera_q">Delete “%1$s”?</string>
+    <string name="delete_camera_text">The saved Wi-Fi, IP and login of this camera will be removed.</string>
+    <string name="msg_profile_saved">“%1$s” saved</string>
+    <string name="msg_profile_deleted">“%1$s” deleted</string>
+    <string name="save_this_camera">Save camera</string>
+    <string name="save_this_camera_desc">Save this camera under a name to connect with one tap next time, without typing anything again.</string>
+    <string name="no_saved_cameras">No saved cameras yet. Add one, or connect and tap “Save camera”.</string>
+    <string name="connect_auto">Find camera automatically</string>
+    <string name="last_found">Last connected: %1$s</string>
+</resources>

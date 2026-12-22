@@ -33,12 +33,15 @@ class WifiBinder(context: Context) {
     @Suppress("DEPRECATION")
     fun findWifiNetwork(): Network? {
         boundNetwork?.let { n ->
-            if (cm.getNetworkCapabilities(n)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true) return n
+            if (isRealWifi(n)) return n
         }
-        return cm.allNetworks.firstOrNull { n ->
-            cm.getNetworkCapabilities(n)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
-        }
+        return cm.allNetworks.firstOrNull(::isRealWifi)
     }
+
+    /** A VPN running over Wi-Fi also reports the Wi-Fi transport, but the camera is not reachable through it. */
+    private fun isRealWifi(n: Network): Boolean = cm.getNetworkCapabilities(n)?.let {
+        it.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) && !it.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
+    } == true
 
     /** Binds the process to the current Wi-Fi network. Returns the network or null if no Wi-Fi. */
     fun bindToWifi(): Network? {

@@ -57,6 +57,11 @@ class Prefs(context: Context) {
         get() = bool("saveToGallery", false)
         set(v) = setBool("saveToGallery", v)
 
+    /** The notification permission was asked for once; a second time only from the phone's settings. */
+    var notificationsAsked: Boolean
+        get() = bool("notificationsAsked", false)
+        set(v) = setBool("notificationsAsked", v)
+
     /** auto | online | offline — which map the GPS track is drawn on. */
     var mapMode: String
         get() = str("mapMode", "auto")

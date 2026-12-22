@@ -53,6 +53,8 @@ import com.phanoos.hoshyardashcam.data.MapJobError
 import com.phanoos.hoshyardashcam.data.MapJobKind
 import com.phanoos.hoshyardashcam.data.MapJobStatus
 import com.phanoos.hoshyardashcam.data.MapRegion
+import com.phanoos.hoshyardashcam.data.mapRegionName
+import com.phanoos.hoshyardashcam.data.mapRegionName
 import com.phanoos.hoshyardashcam.data.OfflineMaps
 import java.io.File
 
@@ -202,18 +204,7 @@ private fun RegionRow(vm: AppViewModel, r: MapRegion, job: MapJob?, files: List<
 }
 
 @Composable
-private fun regionTitle(id: String): String = when (id) {
-    "iran" -> stringResource(R.string.map_region_iran)
-    "turkey" -> stringResource(R.string.map_region_turkey)
-    "iraq" -> stringResource(R.string.map_region_iraq)
-    "armenia" -> stringResource(R.string.map_region_armenia)
-    "azerbaijan" -> stringResource(R.string.map_region_azerbaijan)
-    "turkmenistan" -> stringResource(R.string.map_region_turkmenistan)
-    "afghanistan" -> stringResource(R.string.map_region_afghanistan)
-    "pakistan" -> stringResource(R.string.map_region_pakistan)
-    "gcc-states" -> stringResource(R.string.map_region_gcc)
-    else -> ltr(id)
-}
+private fun regionTitle(id: String): String = mapRegionName(id)?.let { stringResource(it) } ?: ltr(id)
 
 @Composable
 private fun JobCard(job: MapJob, onClear: () -> Unit) {

@@ -27,6 +27,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Fullscreen
@@ -84,6 +85,7 @@ import com.phanoos.hoshyardashcam.Overlay
 import com.phanoos.hoshyardashcam.R
 import com.phanoos.hoshyardashcam.cam.Feature
 import com.phanoos.hoshyardashcam.cam.LiveType
+import com.phanoos.hoshyardashcam.net.hostOnly
 import kotlinx.coroutines.delay
 
 @Composable
@@ -104,6 +106,8 @@ fun LiveScreen(vm: AppViewModel, fullscreen: Boolean, setFullscreen: (Boolean) -
 private fun ConnectPanel(vm: AppViewModel, conn: Conn) {
     val context = LocalContext.current
     var showJoin by remember { mutableStateOf(false) }
+    val profiles by vm.profiles.list.collectAsStateWithLifecycle()
+    val hasProfiles = profiles.isNotEmpty()
     Column(Modifier.fillMaxSize()) {
         TopBar(stringResource(R.string.app_name), null, stringResource(R.string.tagline)) {
             IconButton(onClick = { vm.open(Overlay.Debug) }) { Icon(Icons.Filled.BugReport, stringResource(R.string.diagnostics)) }
@@ -132,20 +136,28 @@ private fun ConnectPanel(vm: AppViewModel, conn: Conn) {
                 color = if (conn is Conn.Failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
             )
             Spacer(Modifier.height(24.dp))
+            // Saved cameras first: one tap connects with their Wi-Fi, IP, protocol and login.
+            SavedCamerasCard(vm, conn)
+            if (hasProfiles) Spacer(Modifier.height(16.dp))
             Button(
-                onClick = { vm.connect() },
+                onClick = { vm.connectAuto() },
                 enabled = conn !is Conn.Working,
                 modifier = Modifier.fillMaxWidth().height(52.dp),
             ) {
                 Icon(Icons.Filled.WifiFind, null)
                 Spacer(Modifier.width(8.dp))
-                Text(stringResource(R.string.connect_camera))
+                Text(stringResource(if (hasProfiles) R.string.connect_auto else R.string.connect_camera))
             }
             Spacer(Modifier.height(12.dp))
             OutlinedButton(onClick = { showJoin = true }, enabled = conn !is Conn.Working, modifier = Modifier.fillMaxWidth()) {
                 Icon(Icons.Filled.Wifi, null)
                 Spacer(Modifier.width(8.dp))
                 Text(stringResource(R.string.join_wifi))
+            }
+            OutlinedButton(onClick = { vm.open(Overlay.ProfileEdit(null)) }, enabled = conn !is Conn.Working, modifier = Modifier.fillMaxWidth()) {
+                Icon(Icons.Filled.Add, null)
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.add_camera))
             }
             TextButton(onClick = { context.startActivity(Intent(Settings.ACTION_WIFI_SETTINGS)) }) {
                 Text(stringResource(R.string.open_wifi_settings))
@@ -198,6 +210,7 @@ private fun ConnectedLive(vm: AppViewModel, conn: Conn.Connected, fullscreen: Bo
     var muted by rememberSaveable { mutableStateOf(true) }
     var localEpoch by remember { mutableIntStateOf(0) }
     val features = vm.cam?.features.orEmpty()
+    val profile by vm.activeProfile.collectAsStateWithLifecycle()
 
     // Automatically fall through the candidate stream URLs until one plays.
     LaunchedEffect(liveState) {
@@ -215,8 +228,10 @@ private fun ConnectedLive(vm: AppViewModel, conn: Conn.Connected, fullscreen: Bo
             if (src != null) {
                 LiveStreamView(
                     source = src, epoch = epoch * 1000 + localEpoch,
-                    forceTcp = vm.prefs.rtspTcp, lowLatency = vm.prefs.lowLatency, muted = muted,
+                    forceTcp = vm.rtspTcp, lowLatency = vm.prefs.lowLatency, muted = muted,
                     grabber = grabber, onState = { liveState = it }, modifier = Modifier.fillMaxSize(),
+                    // The camera login only goes to the camera itself, not to a custom stream elsewhere.
+                    login = vm.camLogin?.takeIf { vm.cam?.host?.let(::hostOnly) == hostOnly(src.url) },
                 )
             }
             when (val st = liveState) {
@@ -246,7 +261,8 @@ private fun ConnectedLive(vm: AppViewModel, conn: Conn.Connected, fullscreen: Bo
         TopBar(
             conn.info.model.ifBlank { stringResource(R.string.app_name) },
             null,
-            ltr("${conn.info.protocol} · ${conn.info.host}" + if (conn.info.firmware.isNotBlank()) " · ${conn.info.firmware}" else ""),
+            (profile?.let { "${it.name} · " } ?: "") +
+                ltr("${conn.info.protocol} · ${conn.info.host}" + if (conn.info.firmware.isNotBlank()) " · ${conn.info.firmware}" else ""),
         ) {
             if (Feature.SETTINGS in features || Feature.TIME_SYNC in features) {
                 IconButton(onClick = { vm.open(Overlay.CamSettings) }) { Icon(Icons.Filled.Tune, stringResource(R.string.cam_settings)) }
@@ -263,6 +279,7 @@ private fun ConnectedLive(vm: AppViewModel, conn: Conn.Connected, fullscreen: Bo
             ) {
                 ControlButtons(vm, features, recording, grabber, muted, { muted = it }, fullscreen, setFullscreen, compact = false)
             }
+            if (profile == null) SaveThisCameraCard(vm, Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 8.dp))
             if (sources.size > 1) {
                 SectionTitle(stringResource(R.string.stream_source))
                 Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
