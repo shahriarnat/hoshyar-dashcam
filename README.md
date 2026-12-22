@@ -21,10 +21,19 @@ A **free and open-source Android app** for viewing and managing Wi-Fi dashcams. 
   - Novatek (`192.168.1.254`)
   - Viidure-style cameras with the App API (`192.168.169.1`)
   - HiSilicon / HiDvr (`192.168.0.1`)
+  - If the camera is at none of the usual addresses, every address on the current Wi-Fi is searched. No IP is needed.
   - a generic RTSP/HTTP mode
 
   The Wi-Fi gateway address is tried as well, and the last working camera is remembered.
 - **One-tap Wi-Fi join.** Enter the camera's Wi-Fi name and password once and the app joins it without leaving the app (Android 10+).
+- **Several cameras, saved as profiles.** Save each camera under a name (for example "Front car camera"). A profile keeps:
+  - Wi-Fi name and password
+  - camera IP
+  - protocol
+  - custom live URL and the RTSP-over-TCP setting
+  - an optional camera login (username and password)
+
+  Saved cameras are listed on the Camera tab: one tap joins the Wi-Fi and connects, with nothing to type again. After an automatic connection, **Save camera** fills the profile in from the live connection. Profiles can be edited or deleted, also from **Settings → Saved cameras**.
 - **Network binding.** The camera's Wi-Fi has no internet, so Android often routes traffic elsewhere. The app sends its camera traffic over that Wi-Fi anyway and notices when the link drops.
 - **Manual override.** A custom IP, a fixed protocol, or a custom live-stream URL for cameras that auto-detection misses.
 
@@ -44,6 +53,8 @@ A **free and open-source Android app** for viewing and managing Wi-Fi dashcams. 
 ### Downloads
 
 - A download queue that shows speed and progress.
+- **Downloads go on in the background**, with the screen off or the app closed. A notification shows the progress and has a cancel button. Offline map downloads work the same way.
+- After a short Wi-Fi drop, the download waits up to a minute for the camera and goes on where it stopped. If the camera stays away, the queue ends, and one tap retries every failed file.
 - Interrupted downloads resume where they stopped (HTTP Range).
 - **Event clips (crash / impact) can download automatically** as soon as you open the file list.
 - Downloads can optionally be copied to the phone gallery (`Movies/HoshyarDashcam`).
@@ -113,8 +124,12 @@ All clips of a day appear on one time axis, the way a dashcam records them:
 
 - No account, no ads, no analytics.
 - No personal data leaves the phone. The internet is used only for maps.
+- Wi-Fi passwords and camera logins are stored only in the app's private storage, and are left out of Google cloud backups. A camera login is sent only to that camera's address, and only when the camera asks for it.
 - Permissions, and why they are needed:
   - **Location / Nearby Wi-Fi devices:** Android requires these to read the name of the connected Wi-Fi and to join the camera network. The app does not track your location.
+  - **Local network (Android 17 and later):** without it, Android silently blocks every connection to the camera. The app asks for it at first start. If it was denied, the app says so when connecting and it can be allowed in the phone's settings.
+  - **Notifications (Android 13 and later):** to show download progress. Asked for at the first download; downloads also work without it.
+  - **Foreground service:** to keep downloads running while the app is not on screen.
   - **Network / Wi-Fi state:** to detect and bind to the camera Wi-Fi.
   - **Storage:** only on Android 9 and older, to save files to the gallery.
 
@@ -129,9 +144,10 @@ Download or build `app-release.apk` and install it on the phone. Installing from
 1. Turn on the camera's Wi-Fi.
 2. Connect the phone to it from Android's Wi-Fi settings, or tap **Join camera Wi-Fi** in the app. If Android warns about "no internet", choose to stay connected.
 3. Tap **Connect to camera**. The camera type is detected automatically.
-4. Browse **Camera files**, download clips, and watch them in the **Gallery** or on the **Timeline**.
+4. Tap **Save camera** to keep this camera as a profile. Next time, tap its name on the Camera tab.
+5. Browse **Camera files**, download clips, and watch them in the **Gallery** or on the **Timeline**.
 
-If the camera is not found, set the IP or protocol manually in **Settings** and check **Diagnostics**.
+If the camera is not found, make sure the phone is on the camera's Wi-Fi, then open **Diagnostics** and copy the log into a bug report. An IP or a range such as `192.168.0.0/24` can also be set in **Settings**.
 
 **Tip:** download an offline map once, while you have internet (**Settings → Offline maps**). The GPS route will then show even while you are connected to the camera.
 
@@ -167,9 +183,9 @@ The build uses Kotlin, Jetpack Compose (Material 3), Media3 ExoPlayer (with RTSP
 app/src/main/java/com/phanoos/hoshyardashcam/
 ├── cam/    Camera protocols (Novatek, App API, HiSilicon, generic) and auto-detection
 ├── net/    HTTP client and camera Wi-Fi join / network binding
-├── data/   Settings, downloads, local media, offline maps, timeline model
+├── data/   Settings, camera profiles, downloads, local media, offline maps, timeline model
 ├── gps/    GPS extraction from Novatek MP4/MOV and NMEA files
-└── ui/     Compose screens: live, files, gallery, player, timeline, maps, settings
+└── ui/     Compose screens: live, saved cameras, files, gallery, player, timeline, maps, settings
 ```
 
 ---
