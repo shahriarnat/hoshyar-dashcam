@@ -1,6 +1,9 @@
 package com.phanoos.hoshyardashcam
 
+import android.Manifest
 import android.app.Application
+import android.content.pm.PackageManager
+import android.os.Build
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.phanoos.hoshyardashcam.cam.CamFile
@@ -11,9 +14,14 @@ import com.phanoos.hoshyardashcam.cam.Detector
 import com.phanoos.hoshyardashcam.cam.DeviceInfo
 import com.phanoos.hoshyardashcam.cam.LiveSource
 import com.phanoos.hoshyardashcam.cam.SdInfo
+import com.phanoos.hoshyardashcam.data.CameraProfile
 import com.phanoos.hoshyardashcam.data.LocalFile
+import com.phanoos.hoshyardashcam.net.CameraAddress
 import com.phanoos.hoshyardashcam.net.Net
+import com.phanoos.hoshyardashcam.net.hostOnly
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -49,11 +57,18 @@ sealed interface Overlay {
     data object OfflineMaps : Overlay
     /** Day timeline of downloaded files ([local]) or of the camera's SD card; opens at [startUri] if given. */
     data class Timeline(val local: Boolean, val startUri: String? = null) : Overlay
+    /** Saved camera profiles (list, edit, delete). */
+    data object Profiles : Overlay
+    /** Add ([id] null, optionally prefilled from [draft]) or edit a camera profile. */
+    data class ProfileEdit(val id: String?, val draft: CameraProfile? = null) : Overlay
 }
 
 class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val hApp = app as HoshyarApp
     val prefs = hApp.prefs
+    val profiles = hApp.profiles
+    /** Profile used for the current / last connection attempt; null = automatic settings. */
+    val activeProfile = MutableStateFlow<CameraProfile?>(null)
     val media = hApp.media
     val maps = hApp.maps
     val downloads = hApp.downloads
@@ -120,6 +135,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (o == Overlay.CamSettings) loadSettings()
     }
 
+    /** Opens [o] unless it is on top already (e.g. a second tap on a notification). */
+    fun openOnce(o: Overlay) {
+        if (overlays.value.lastOrNull() != o) open(o)
+    }
+
     fun back(): Boolean {
         val cur = overlays.value
         if (cur.isEmpty()) {
@@ -153,69 +173,161 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------------- Connection ----------------
 
+    // Connection settings: from the selected profile, otherwise the general settings.
+    // The last address the camera was found at is tried first; the protocol is never forced
+    // from history (a "generic" fallback would otherwise always look connected).
+    private val cHost get() = activeProfile.value?.host ?: prefs.customHost
+    private val cLastHost get() = activeProfile.value?.lastHost ?: prefs.lastHost
+    private val cProtocol get() = activeProfile.value?.protocol ?: prefs.protocol
+    private val cLive get() = activeProfile.value?.liveUrl ?: prefs.customLiveUrl
+    private val cSsid get() = activeProfile.value?.wifiSsid ?: prefs.wifiSsid
+    private val cWifiPass get() = activeProfile.value?.wifiPass ?: prefs.wifiPass
+    val rtspTcp get() = activeProfile.value?.rtspTcp ?: prefs.rtspTcp
+
+    /** Camera login of the active profile (user to password), for RTSP streams. */
+    val camLogin: Pair<String, String>? get() = activeProfile.value?.takeIf { it.user.isNotBlank() }?.let { it.user to it.pass }
+
+    /** Wi-Fi this app joined itself; the system may hide the current SSID without location access. */
+    private var joinedSsid: String? = null
+
+    /** Connect with a saved camera profile (no typing needed). */
+    fun connectProfile(p: CameraProfile) {
+        if (conn.value is Conn.Working) return
+        activeProfile.value = p
+        connect()
+    }
+
+    /** Connect with the general settings (automatic detection), not with a profile. */
+    fun connectAuto() {
+        if (conn.value is Conn.Working) return
+        activeProfile.value = null
+        connect()
+    }
+
+    /** (Re)connect with the current choice: the profile used last, or the general settings. */
     fun connect() {
         if (conn.value is Conn.Working) return
+        val h = CameraAddress.normalize(cHost)
+        val loopback = h.startsWith("127.") || h.startsWith("localhost")
+        if (!loopback && askForLocalNetwork { connect() }) return
         viewModelScope.launch {
             conn.value = Conn.Working(s(R.string.status_searching_wifi))
-            val h = prefs.customHost
-            if (h.startsWith("127.") || h.startsWith("localhost")) {
+            if (loopback) {
                 // Test setups (emulator + adb reverse): loopback must not be bound to Wi-Fi.
                 wifi.unbind()
-                detectAndConnect()
+                if (!detectAndConnect()) conn.value = Conn.Failed(s(R.string.err_no_camera))
                 return@launch
             }
-            var network = wifi.bindToWifi()
-            if (network == null && prefs.wifiSsid.isNotBlank()) {
-                conn.value = Conn.Working(s(R.string.status_joining_wifi, prefs.wifiSsid))
-                network = wifi.connectToSsid(prefs.wifiSsid, prefs.wifiPass)
-            }
-            if (network == null) {
-                conn.value = Conn.Failed(s(R.string.err_no_wifi))
+            val here = wifi.currentSsid()
+            val ssid = cSsid
+            // Can the app switch to the camera's Wi-Fi, and is the phone not known to be on it already?
+            val canJoin = Build.VERSION.SDK_INT >= 29 && ssid.isNotBlank() && here != ssid
+            // A profile names its own Wi-Fi: if the phone is on another one (home, office), go straight to
+            // the camera's instead of searching the wrong network.
+            val onOtherWifi = canJoin && activeProfile.value != null && here != null
+            val searched = !onOtherWifi && wifi.bindToWifi() != null
+            // While the camera's own Wi-Fi can still be joined, a home router's web page must not pass as the camera.
+            if (searched && detectAndConnect(allowGeneric = !canJoin)) return@launch
+            if (canJoin) {
+                if (joinAndDetect(ssid, cWifiPass)) return@launch
+                // The saved Wi-Fi name may be mistyped or outdated while the phone is already on the
+                // camera's Wi-Fi: search the current one too before giving up.
+                val allowGeneric = activeProfile.value == null || here == null
+                if ((!searched || allowGeneric) && wifi.bindToWifi() != null && detectAndConnect(allowGeneric)) return@launch
+                conn.value = Conn.Failed(s(R.string.err_join_failed, ssid))
                 return@launch
             }
-            detectAndConnect()
+            conn.value = Conn.Failed(if (searched) noCameraMessage(here) else s(R.string.err_no_wifi))
         }
+    }
+
+    /** False if the Wi-Fi could not be joined; otherwise [conn] says whether a camera was found on it. */
+    private suspend fun joinAndDetect(ssid: String, pass: String): Boolean {
+        conn.value = Conn.Working(s(R.string.status_joining_wifi, ssid))
+        if (wifi.connectToSsid(ssid, pass) == null) return false
+        joinedSsid = ssid
+        delay(800) // let DHCP settle
+        if (!detectAndConnect()) conn.value = Conn.Failed(noCameraMessage(ssid))
+        return true
+    }
+
+    private fun noCameraMessage(ssid: String?) =
+        s(R.string.err_no_camera) + (ssid?.let { "\n" + s(R.string.searched_wifi, "\u2066$it\u2069") } ?: "")
+
+    // ---------------- Local network permission (Android 17+) ----------------
+
+    private val _localNetworkRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    /** The activity shows the system permission dialog and answers with [onLocalNetworkAnswer]. */
+    val localNetworkRequests: SharedFlow<Unit> = _localNetworkRequests
+    private var afterPermission: (() -> Unit)? = null
+
+    private fun localNetworkAllowed() = Build.VERSION.SDK_INT < 37 ||
+        getApplication<Application>().checkSelfPermission(Manifest.permission.ACCESS_LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED
+
+    /**
+     * Without this permission Android 17+ silently drops everything sent to the camera, which looks
+     * exactly like "no camera". Returns true if it had to be asked for; [retry] runs once it is granted.
+     */
+    private fun askForLocalNetwork(retry: () -> Unit): Boolean {
+        if (localNetworkAllowed()) return false
+        afterPermission = retry
+        _localNetworkRequests.tryEmit(Unit)
+        return true
+    }
+
+    fun onLocalNetworkAnswer(granted: Boolean) {
+        val retry = afterPermission ?: return
+        afterPermission = null
+        if (granted) retry() else conn.value = Conn.Failed(s(R.string.err_local_network))
     }
 
     /** Join the camera hotspot by SSID/password from inside the app (Android 10+). */
     fun connectWifi(ssid: String, pass: String) {
+        if (conn.value is Conn.Working) return
         prefs.wifiSsid = ssid
         prefs.wifiPass = pass
+        activeProfile.value = null // typed by hand: use the general settings, not an old profile
+        if (askForLocalNetwork { connectWifi(ssid, pass) }) return
         viewModelScope.launch {
-            conn.value = Conn.Working(s(R.string.status_joining_wifi, ssid))
-            val n = wifi.connectToSsid(ssid, pass)
-            if (n == null) {
-                conn.value = Conn.Failed(s(R.string.err_join_failed, ssid))
-                return@launch
-            }
-            delay(800) // let DHCP settle
-            detectAndConnect()
+            if (!joinAndDetect(ssid, pass)) conn.value = Conn.Failed(s(R.string.err_join_failed, ssid))
         }
     }
 
-    private suspend fun detectAndConnect() {
+    /** Looks for the camera on the bound network and connects. False if there is none (the network is released). */
+    private suspend fun detectAndConnect(allowGeneric: Boolean = true): Boolean {
+        // Kept-alive sockets from an earlier session may be dead (camera idle timeout, Wi-Fi rebound);
+        // probes don't retry, so a stale one would make the camera look absent.
+        withContext(Dispatchers.IO) { Net.client.connectionPool.evictAll() }
         val gw = wifi.gatewayIp()
         addLog("Wi-Fi: ${wifi.currentSsid() ?: "?"}  gateway=${gw ?: "?"}  phone=${wifi.phoneIp() ?: "?"}")
+        addLog("Android ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT}), app ${BuildConfig.VERSION_NAME}, local network access: ${if (localNetworkAllowed()) "allowed" else "BLOCKED"}")
         conn.value = Conn.Working(s(R.string.status_detecting))
-        val detector = Detector({ wifi.phoneIp() }, ::addLog)
-        val r = detector.detect(gw, prefs.customHost, prefs.protocol, prefs.customLiveUrl)
+        val detector = Detector({ wifi.phoneIp() }, ::addLog, onScan = { conn.value = Conn.Working(s(R.string.status_scanning)) })
+        // The profile's login may be needed while probing: allow it for the candidate camera addresses only.
+        val login = activeProfile.value?.takeIf { it.user.isNotBlank() }
+        Net.camLogin = login?.let {
+            Net.CamLogin(it.user, it.pass, (listOfNotNull(CameraAddress.expand(cHost).singleOrNull(), cLastHost.takeIf { h -> h.isNotBlank() }, gw) + Detector.DEFAULT_HOSTS).map(::hostOnly).toSet())
+        }
+        val r = detector.detect(gw, cHost, cProtocol, cLive, cLastHost, allowGeneric)
         if (r == null) {
+            Net.camLogin = null
             wifi.release()
-            conn.value = Conn.Failed(s(R.string.err_no_camera))
-            return
+            return false
         }
         val c = r.cam
         cam = c
+        Net.camLogin = login?.let { Net.CamLogin(it.user, it.pass, setOf(hostOnly(c.host))) }
         prefs.lastHost = c.host
         prefs.lastProtocol = c.protocolId
-        addLog("Connected: ${c.protocolName} @ ${c.host}")
+        activeProfile.value?.let { profiles.markConnected(it.id, c.host, c.protocolId); activeProfile.value = profiles.get(it.id) ?: it }
+        addLog("Connected: ${c.protocolName} @ ${c.host}" + (activeProfile.value?.let { " (profile ${it.name})" } ?: ""))
         camLock.withLock {
             runCatching { c.onConnected() }
             if (prefs.autoSyncTime) runCatching { if (c.syncTime()) addLog("Time synced") }
             runCatching { c.startLive() }
         }
         // A user-supplied live URL always comes first, then the protocol's own candidates.
-        val custom = prefs.customLiveUrl.takeIf { it.isNotBlank() }?.let {
+        val custom = cLive.takeIf { it.isNotBlank() }?.let {
             LiveSource(it, if (it.startsWith("rtsp", true)) com.phanoos.hoshyardashcam.cam.LiveType.RTSP else com.phanoos.hoshyardashcam.cam.LiveType.MJPEG)
         }
         liveSources.value = (listOfNotNull(custom) + runCatching { c.liveSources() }.getOrDefault(emptyList())).distinctBy { it.url }
@@ -224,6 +336,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         liveEpoch.update { it + 1 }
         startHeartbeat()
         if (tab.value == Tab.FILES) refreshFiles()
+        return true
     }
 
     fun disconnect() {
@@ -235,11 +348,50 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             browseMode = false
             wifi.release()
         }
+        Net.camLogin = null
         files.value = emptyList()
         liveSources.value = emptyList()
         recording.value = null
         sdInfo.value = null
         conn.value = Conn.Idle
+    }
+
+    // ---------------- Camera profiles ----------------
+
+    /** [adoptForConnection]: "Save this camera" — the running connection now belongs to [p]. */
+    fun saveProfile(p: CameraProfile, adoptForConnection: Boolean = false) {
+        profiles.upsert(p)
+        val c = cam
+        if (adoptForConnection && c != null) {
+            profiles.markConnected(p.id, c.host, c.protocolId)
+            activeProfile.value = profiles.get(p.id)
+        } else if (activeProfile.value?.id == p.id) {
+            // Keep the running connection in step with edits to its profile.
+            activeProfile.value = profiles.get(p.id)
+        }
+        toast(s(R.string.msg_profile_saved, p.name))
+    }
+
+    fun deleteProfile(p: CameraProfile) {
+        profiles.delete(p.id)
+        if (activeProfile.value?.id == p.id) activeProfile.value = null
+        toast(s(R.string.msg_profile_deleted, p.name))
+    }
+
+    /** A new profile filled in from the camera the app is connected to now, for "Save this camera". */
+    fun draftFromConnection(): CameraProfile {
+        val c = cam
+        val info = (conn.value as? Conn.Connected)?.info
+        val ssid = joinedSsid ?: wifi.currentSsid() ?: prefs.wifiSsid
+        return CameraProfile(
+            name = info?.model?.takeIf { it.isNotBlank() && it != "Generic" } ?: ssid.ifBlank { s(R.string.profile_default_name) },
+            protocol = c?.protocolId ?: prefs.protocol,
+            wifiSsid = ssid,
+            wifiPass = if (ssid.isNotBlank() && ssid == prefs.wifiSsid) prefs.wifiPass else "",
+            host = c?.host ?: prefs.customHost,
+            liveUrl = prefs.customLiveUrl,
+            rtspTcp = prefs.rtspTcp,
+        )
     }
 
     private fun startHeartbeat() {
@@ -251,7 +403,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 val c = cam ?: break
                 if (filesLoading.value || settingsLoading.value) continue
                 val ok = runCatching { c.heartbeat() }.getOrDefault(false)
-                fails = if (ok) 0 else fails + 1
+                // Keep sending while downloading (some cameras close the Wi-Fi without it), but a camera
+                // busy with a file may not answer; the download itself notices if it is gone.
+                fails = if (ok || downloads.isBusy()) 0 else fails + 1
                 if (fails >= 3) {
                     addLog("Heartbeat lost")
                     connectionLost()
@@ -265,6 +419,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private fun connectionLost() {
         heartbeatJob?.cancel()
         cam = null
+        Net.camLogin = null
         browseMode = false
         wifi.release()
         liveSources.value = emptyList()
@@ -453,7 +608,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         "ERROR: ${e.javaClass.simpleName}: ${e.message}"
     }
 
-    fun currentHost(): String = cam?.host ?: prefs.customHost.ifBlank { prefs.lastHost.ifBlank { "192.168.1.254" } }
+    fun currentHost(): String = cam?.host ?: CameraAddress.expand(cHost).singleOrNull() ?: cLastHost.ifBlank { wifi.gatewayIp() ?: "192.168.1.254" }
 
     override fun onCleared() {
         heartbeatJob?.cancel()

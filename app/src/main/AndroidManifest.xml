@@ -13,10 +13,17 @@
         android:name="android.permission.NEARBY_WIFI_DEVICES"
         android:usesPermissionFlags="neverForLocation"
         tools:targetApi="33" />
+    <!-- Android 17+: without it every connection to a 192.168.x.x address silently times out. -->
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
     <uses-permission
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="28" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Downloads go on, with a progress notification, while the app is in the background. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
         android:name=".HoshyarApp"
@@ -48,6 +55,12 @@
                 <data android:mimeType="video/*" />
             </intent-filter>
         </activity>
+
+        <!-- connectedDevice: files from the camera; dataSync: offline maps from the internet -->
+        <service
+            android:name=".data.DownloadService"
+            android:exported="false"
+            android:foregroundServiceType="connectedDevice|dataSync" />
 
         <provider
             android:name="androidx.core.content.FileProvider"

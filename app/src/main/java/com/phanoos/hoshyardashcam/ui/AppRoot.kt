@@ -112,6 +112,8 @@ fun AppRoot(vm: AppViewModel) {
                     Overlay.About -> AboutScreen(vm)
                     Overlay.OfflineMaps -> OfflineMapsScreen(vm)
                     is Overlay.Timeline -> TimelineScreen(vm, o)
+                    Overlay.Profiles -> ProfilesScreen(vm)
+                    is Overlay.ProfileEdit -> ProfileEditScreen(vm, o)
                 }
             }
         }
