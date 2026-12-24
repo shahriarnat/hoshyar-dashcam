@@ -49,7 +49,17 @@ A **free and open-source Android app** for viewing and managing Wi-Fi dashcams. 
 - RTSP (over TCP or UDP) and MJPEG live view, with a low-latency mode and fullscreen.
 - Several stream URLs are tried automatically, and you can switch the live source by hand.
 - Start/stop recording, take a photo with the camera, or save a snapshot of the live picture on the phone.
+- **Mirror or turn the picture** in live view and in the player, for a camera mounted upside down or facing back.
 - **Night vision** in three levels brightens a dark picture, in live view and in the player. Snapshots are saved as you see them; the video itself is not changed.
+
+### Driving and safety
+
+These work while live view is open and use the phone's own GPS.
+
+- **Speed warning:** shows the speed over the picture and beeps above the limit you choose.
+- **Break reminder** after the driving time you choose.
+- **SOS button:** opens the dialer, or a text message with your location, for your emergency number. You make the call or send the message yourself.
+- Warnings when the camera reports no memory card, and when the phone gets too hot (Android 10+).
 
 ### Memory card browser
 
@@ -80,6 +90,8 @@ A **free and open-source Android app** for viewing and managing Wi-Fi dashcams. 
 - Cut a part out of a downloaded video, for example the 30 seconds around an accident, and share it right away.
 - Without text the cut is lossless and quick. It starts at the key frame before the chosen point, so up to a few seconds earlier.
 - **Date and time, speed and GPS position** can be written on the picture. The video is then encoded again and starts exactly at the chosen point.
+- Your **number plate or any other text** can be written on it too.
+- **Hide a part of the picture**, such as a face or a plate: draw a box with your finger and it becomes a mosaic. The box stays in place; it does not follow a moving car.
 - The GPS route of the part is kept with the clip in the app.
 
 ### Trip report
@@ -126,6 +138,7 @@ All clips of a day appear on one time axis, the way a dashcam records them:
 ### Camera settings
 
 - Resolution, loop recording length, WDR/HDR, exposure, motion detection, audio, date stamp, G-sensor and parking G-sensor, parking mode, time-lapse, and more. What you see depends on what the camera exposes over Wi-Fi.
+- HiSilicon / HiDvr settings can be changed as well.
 - Clock sync: on demand, or automatically on every connection.
 - Memory card format, behind two separate confirmation steps.
 
@@ -134,6 +147,16 @@ All clips of a day appear on one time axis, the way a dashcam records them:
 - Downloaded videos and photos in one place.
 - Share, save to the phone gallery, or delete.
 - **Storage limit** (off by default): when the videos on the phone reach the size you choose, the oldest normal and parking videos are deleted. Event / locked videos, photos and clips are never deleted automatically.
+
+- **Delete after a time** (off by default): normal and parking videos are deleted the chosen number of days after their download. The same files as above are kept.
+
+### Look and app lock
+
+- Dark, light or system theme.
+- Solar Hijri (Shamsi) or Gregorian dates, by the app language or as you choose.
+- Kilometres or miles.
+- **App lock** with fingerprint, face or the phone's PIN.
+- Reset of all settings, a short help page and a link to new versions.
 
 ### Diagnostics
 
@@ -148,7 +171,7 @@ All clips of a day appear on one time axis, the way a dashcam records them:
 - No personal data leaves the phone. The internet is used only for maps.
 - Wi-Fi passwords and camera logins are stored only in the app's private storage, and are left out of Google cloud backups. A camera login is sent only to that camera's address, and only when the camera asks for it.
 - Permissions, and why they are needed:
-  - **Location / Nearby Wi-Fi devices:** Android requires these to read the name of the connected Wi-Fi and to join the camera network. The app does not track your location.
+  - **Location / Nearby Wi-Fi devices:** Android requires these to read the name of the connected Wi-Fi and to join the camera network. The location is also read while live view is open if the speed warning is on, and for the SOS message. It stays on the phone unless you send that message.
   - **Local network (Android 17 and later):** without it, Android silently blocks every connection to the camera. The app asks for it at first start. If it was denied, the app says so when connecting and it can be allowed in the phone's settings.
   - **Notifications (Android 13 and later):** to show download progress. Asked for at the first download; downloads also work without it.
   - **Foreground service:** to keep downloads running while the app is not on screen.
@@ -243,6 +266,8 @@ app/src/main/java/com/phanoos/hoshyardashcam/
 ## Known limitations
 
 - While the phone is on the camera's Wi-Fi, the online map cannot load because that network has no internet. Install an offline map to see maps in this state.
+- The app shows and controls a dashcam; it does not turn the phone into one. Speed and break warnings stop when live view is closed.
+- Lane, distance and drowsiness warnings, cloud backup, encrypted videos, automatic face or plate blurring and camera firmware updates are not included.
 - Seeking within clips that play straight from the camera card lands on the nearest keyframe, up to about a second off. This keeps the camera from being flooded with requests.
 - The release build is signed with the debug key unless you add your own (see [Signing](#signing)). That is fine for direct installation, but publishing to a store needs your own key.
 

@@ -1,9 +1,11 @@
 package com.phanoos.hoshyardashcam
 
 import com.phanoos.hoshyardashcam.data.CameraProfile
+import com.phanoos.hoshyardashcam.data.DriveWatch
 import com.phanoos.hoshyardashcam.data.StoredVideo
 import com.phanoos.hoshyardashcam.data.Trip
 import com.phanoos.hoshyardashcam.data.TripSum
+import com.phanoos.hoshyardashcam.data.expiredOf
 import com.phanoos.hoshyardashcam.data.profileForWifi
 import com.phanoos.hoshyardashcam.data.surplusOf
 import com.phanoos.hoshyardashcam.gps.GpsExtractor
@@ -11,6 +13,8 @@ import com.phanoos.hoshyardashcam.gps.GpsPoint
 import com.phanoos.hoshyardashcam.gps.GpsTracks
 import com.phanoos.hoshyardashcam.gps.pointAt
 import com.phanoos.hoshyardashcam.ui.NightVision
+import com.phanoos.hoshyardashcam.ui.distanceText
+import com.phanoos.hoshyardashcam.ui.speedText
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -18,6 +22,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.util.Locale
 
 /** Trip report, GPS cache, storage limit and the choice of a camera for a Wi-Fi. */
 class DrivingDataTest {
@@ -205,5 +210,54 @@ class DrivingDataTest {
             last = r
         }
         assertEquals(listOf(10f, 200f, 30f, 255f), apply(0, 10f, 200f, 30f))
+    }
+
+    // ---- Warnings while driving ----
+
+    @Test
+    fun `speed warning comes once above the limit, again after a while, and anew after slowing down`() {
+        val w = DriveWatch()
+        fun at(second: Int, kmh: Float) = DriveWatch.Alert.SPEED in w.feed(1_000_000L + second * 1000, kmh, 90, 0)
+        assertEquals(false, at(0, 90f))
+        assertEquals(false, at(1, 92f)) // GPS is not exact
+        assertEquals(true, at(2, 95f))
+        assertEquals(false, at(3, 95f))
+        assertEquals(true, at(22, 95f))
+        assertEquals(false, at(23, 88f))
+        assertEquals(true, at(24, 95f))
+        assertTrue(w.feed(2_000_000, 200f, 0, 0).isEmpty()) // switched off
+    }
+
+    @Test
+    fun `break reminder counts driving, and a rest starts it again`() {
+        val w = DriveWatch()
+        var now = 5_000_000L
+        fun drive(minutes: Int, kmh: Float) = (1..minutes * 60).count { now += 1000; DriveWatch.Alert.BREAK in w.feed(now, kmh, 0, 1) }
+        assertEquals(0, drive(40, 60f))
+        assertEquals(0, drive(5, 0f)) // a traffic light is no rest
+        assertEquals(0, drive(19, 60f))
+        assertEquals(1, drive(2, 60f))
+        assertEquals(1, drive(15, 60f)) // and once more if nobody stops
+        assertEquals(0, drive(16, 0f))
+        assertEquals(0, drive(59, 60f))
+        assertEquals(1, drive(2, 60f))
+        now += 40 * 60_000L // the app was closed
+        assertEquals(0, drive(30, 60f))
+    }
+
+    @Test
+    fun `only videos that are on the phone long enough expire`() {
+        val day = 86_400_000L
+        val now = 100 * day
+        val v = listOf(1L, 6, 8, 50).map { StoredVideo(File("$it.mp4"), 1, now - it * day) } + StoredVideo(File("unknown.mp4"), 1, Long.MAX_VALUE)
+        assertEquals(listOf("8.mp4", "50.mp4"), expiredOf(v, 7, now).map { it.name })
+    }
+
+    @Test
+    fun `speed and distance in both units`() {
+        assertEquals("100 km/h", speedText(100.0, false, Locale.US))
+        assertEquals("62 mph", speedText(100.0, true, Locale.US))
+        assertEquals("1.5 km", distanceText(1500.0, false, 1, Locale.US))
+        assertEquals("1.0 mi", distanceText(1609.3, true, 1, Locale.US))
     }
 }

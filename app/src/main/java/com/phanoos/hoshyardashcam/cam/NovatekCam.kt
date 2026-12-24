@@ -194,7 +194,7 @@ class NovatekCam(host: String) : HttpCam(host) {
         val free = cmdOrNull(3017)?.value?.toLongOrNull()
         val status = cmdOrNull(3024)?.value
         if (free == null && status == null) return null
-        return SdInfo(null, free, status)
+        return SdInfo(null, free, status, noCard = status == "0")
     }
 
     override suspend fun heartbeat(): Boolean = cmdOrNull(3016) != null

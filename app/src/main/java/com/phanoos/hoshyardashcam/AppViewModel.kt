@@ -5,6 +5,7 @@ import android.app.Application
 import android.content.pm.PackageManager
 import android.net.Network
 import android.os.Build
+import android.os.SystemClock
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.phanoos.hoshyardashcam.cam.CamFile
@@ -17,6 +18,7 @@ import com.phanoos.hoshyardashcam.cam.LiveSource
 import com.phanoos.hoshyardashcam.cam.SdInfo
 import com.phanoos.hoshyardashcam.data.CameraProfile
 import com.phanoos.hoshyardashcam.cam.timeFromFileName
+import com.phanoos.hoshyardashcam.data.DriveWatch
 import com.phanoos.hoshyardashcam.data.LocalFile
 import com.phanoos.hoshyardashcam.data.profileForWifi
 import com.phanoos.hoshyardashcam.gps.GpsExtractor
@@ -25,6 +27,9 @@ import com.phanoos.hoshyardashcam.media.ClipExporter
 import com.phanoos.hoshyardashcam.net.CameraAddress
 import com.phanoos.hoshyardashcam.net.Net
 import com.phanoos.hoshyardashcam.net.hostOnly
+import com.phanoos.hoshyardashcam.media.Area
+import com.phanoos.hoshyardashcam.ui.Look
+import com.phanoos.hoshyardashcam.ui.speedText
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.awaitClose
@@ -82,9 +87,9 @@ sealed interface ClipWork {
     data class Done(val file: File, val share: Boolean) : ClipWork
 }
 
-/** What is written on the pictures of a clip. */
-data class ClipText(val time: Boolean, val speed: Boolean, val position: Boolean) {
-    val any get() = time || speed || position
+/** What is written on the pictures of a clip ([own]: number plate or any text) and the part of them made unrecognizable. */
+data class ClipText(val time: Boolean, val speed: Boolean, val position: Boolean, val own: String = "", val hide: Area? = null) {
+    val any get() = time || speed || position || own.isNotEmpty() || hide != null
 }
 
 class AppViewModel(app: Application) : AndroidViewModel(app) {
@@ -133,12 +138,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         downloads.onFinished = { _, _ -> refreshLocal() }
-        downloads.onCleanedUp = { toast(s(R.string.msg_cleaned_up, it)) }
+        downloads.onCleanedUp = { toast(s(R.string.msg_cleaned_up, it)); refreshLocal() }
         // Never clean up what is being watched or cut.
         media.isInUse = { f ->
             overlays.value.any { (it is Overlay.Player && it.local == f) || (it is Overlay.Trim && it.file == f) || (it is Overlay.Timeline && it.local) }
         }
         refreshLocal()
+        downloads.cleanUpExpired()
         wifi.onBoundNetworkLost = {
             viewModelScope.launch {
                 if (conn.value is Conn.Connected) {
@@ -156,6 +162,45 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun addLog(line: String) {
         val t = SimpleDateFormat("HH:mm:ss", Locale.US).format(Date())
         log.update { (it + "$t  $line").takeLast(400) }
+    }
+
+    // ---------------- App lock, heat ----------------
+
+    val driveWatch = DriveWatch()
+
+    /** The owner of the phone has to identify before anything is shown. */
+    val locked = MutableStateFlow(prefs.appLock)
+    private var hiddenAt: Long? = null
+
+    fun unlock() {
+        hiddenAt = null
+        locked.value = false
+    }
+
+    fun onHidden() {
+        hiddenAt = SystemClock.elapsedRealtime()
+    }
+
+    fun onShown() {
+        val away = hiddenAt?.let { SystemClock.elapsedRealtime() - it } ?: return
+        hiddenAt = null
+        // Sharing a clip or reading a message is no reason to lock; a clip in the making would be lost.
+        if (prefs.appLock && away > 30_000 && clipWork.value == null) locked.value = true
+    }
+
+    private var hot = false
+
+    fun onHeat(status: Int) {
+        val now = status >= 3 // PowerManager.THERMAL_STATUS_SEVERE
+        if (now && !hot) toast(s(R.string.msg_phone_hot))
+        hot = now
+    }
+
+    /** Settings of a new installation; the activity has to be created again afterwards. */
+    fun resetSettings() {
+        prefs.reset()
+        Look.load(prefs)
+        nightVision.value = prefs.nightVision
     }
 
     // ---------------- Navigation ----------------
@@ -397,6 +442,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         liveEpoch.update { it + 1 }
         startHeartbeat()
         if (tab.value == Tab.FILES) refreshFiles()
+        // These cameras answer this question at any time; others would have to leave the live picture for it.
+        else if (c.protocolId in setOf("novatek", "appapi", "hisilicon")) viewModelScope.launch {
+            sdInfo.value = camLock.withLock { runCatching { c.sdInfo() }.getOrNull() }
+        }
         return true
     }
 
@@ -604,6 +653,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (surplus.isNotEmpty()) deleteLocal(surplus)
     }
 
+    /** Sets how long videos are kept and deletes [expired], which the user has agreed to. */
+    fun setKeepDays(days: Int, expired: List<File>) {
+        prefs.keepDays = days
+        if (expired.isNotEmpty()) deleteLocal(expired)
+    }
+
     fun exportLocal(list: List<File>) {
         viewModelScope.launch {
             val ok = list.count { media.exportToGallery(it) }
@@ -636,13 +691,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 val track = runCatching { tracks.of(source) }.getOrDefault(emptyList())
                 val exporter = ClipExporter(source, { clipWork.value = ClipWork.Running(it.coerceIn(0f, 1f)) }, { ensureActive() })
                 val clip = if (text.any) {
-                    val time = SimpleDateFormat("yyyy/MM/dd  HH:mm:ss", Locale.US)
-                    exporter.stamp(fromMs, toMs, part) { position ->
+                    val time = Look.stampFormat()
+                    exporter.stamp(fromMs, toMs, part, text.hide) { position ->
                         val p = if (track.isEmpty()) null else pointAt(track, position)
                         listOfNotNull(
-                            if (text.time && recorded > 0) time.format(Date(recorded + position)) else null,
+                            text.own.ifEmpty { null },
+                            if (text.time && recorded > 0) time(recorded + position) else null,
                             listOfNotNull(
-                                p?.takeIf { text.speed }?.let { String.format(Locale.US, "%.0f km/h", it.speed) },
+                                p?.takeIf { text.speed }?.let { speedText(it.speed.toDouble(), Look.miles, Locale.US) },
                                 p?.takeIf { text.position }?.let { String.format(Locale.US, "%.5f, %.5f", it.lat, it.lon) },
                             ).joinToString("   ").ifEmpty { null },
                         )

@@ -5,7 +5,10 @@ import android.graphics.Color as AColor
 import android.net.Uri
 import android.view.LayoutInflater
 import androidx.annotation.OptIn
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -42,7 +45,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.runtime.rememberUpdatedState
+import com.phanoos.hoshyardashcam.media.Area
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -82,6 +93,13 @@ fun TrimScreen(vm: AppViewModel, o: Overlay.Trim) {
     var withTime by rememberSaveable { mutableStateOf(false) }
     var withSpeed by rememberSaveable { mutableStateOf(false) }
     var withPosition by rememberSaveable { mutableStateOf(false) }
+    var withPlate by rememberSaveable { mutableStateOf(false) }
+    var plate by remember { mutableStateOf(vm.prefs.plate) }
+    var editPlate by remember { mutableStateOf(false) }
+    var hiding by rememberSaveable { mutableStateOf(false) }
+    // Left, top, right, bottom of the hidden part, 0..1.
+    var hide by rememberSaveable { mutableStateOf<FloatArray?>(null) }
+    var picture by remember { mutableStateOf(16f / 9f) }
 
     val player = remember(o.file) {
         videoPlayer(context).apply {
@@ -97,6 +115,7 @@ fun TrimScreen(vm: AppViewModel, o: Overlay.Trim) {
     LaunchedEffect(player) {
         while (true) {
             val d = player.duration
+            player.videoSize.let { if (it.width > 0 && it.height > 0) picture = it.width * it.pixelWidthHeightRatio / it.height }
             if (length == 0L && d > 0) {
                 length = d
                 from = (o.positionMs - DEFAULT_MS / 2).coerceIn(0, (d - DEFAULT_MS).coerceAtLeast(0))
@@ -123,6 +142,12 @@ fun TrimScreen(vm: AppViewModel, o: Overlay.Trim) {
         onDispose { if ((context as? android.app.Activity)?.isChangingConfigurations != true) vm.cancelClip() }
     }
 
+    if (editPlate) TextDialog(stringResource(R.string.plate), stringResource(R.string.plate_hint), plate, KeyboardType.Text, { editPlate = false }) {
+        plate = it
+        vm.prefs.plate = it
+        withPlate = it.isNotBlank()
+    }
+
     fun setPart(a: Long, b: Long, show: Long) {
         from = a.coerceIn(0, (length - MIN_MS).coerceAtLeast(0))
         to = b.coerceIn((from + MIN_MS).coerceAtMost(length), length)
@@ -133,6 +158,7 @@ fun TrimScreen(vm: AppViewModel, o: Overlay.Trim) {
 
     Column(Modifier.fillMaxSize().navigationBarsPadding()) {
         TopBar(stringResource(R.string.trim), { vm.back() }, ltr(o.file.name))
+        Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Color.Black), contentAlignment = Alignment.Center) {
         AndroidView(
             factory = { ctx ->
                 (LayoutInflater.from(ctx).inflate(R.layout.player_view, null) as PlayerView).also {
@@ -141,8 +167,10 @@ fun TrimScreen(vm: AppViewModel, o: Overlay.Trim) {
                 }
             },
             update = { it.player = player },
-            modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Color.Black),
+            modifier = Modifier.fillMaxSize(),
         )
+        if (hiding && running == null) MarkArea(hide, Modifier.aspectRatio(picture, matchHeightConstraintsFirst = picture < 16f / 9f)) { hide = it }
+        }
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
             if (running != null) {
                 Text(stringResource(R.string.clip_working))
@@ -151,12 +179,14 @@ fun TrimScreen(vm: AppViewModel, o: Overlay.Trim) {
                 TextButton(onClick = { vm.cancelClip() }) { Text(stringResource(R.string.cancel)) }
                 return@Column
             }
+            // With nothing marked yet, a clip would show what was meant to be hidden.
             val ready = length > 0
+            val complete = ready && (!hiding || hide != null)
             ForceLtr {
                 Column {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text(clock(from), style = MaterialTheme.typography.titleMedium)
-                        Text(clock(to - from), style = MaterialTheme.typography.titleMedium, color = Amber)
+                        Text(clock(to - from), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
                         Text(clock(to), style = MaterialTheme.typography.titleMedium)
                     }
                     RangeSlider(
@@ -193,24 +223,55 @@ fun TrimScreen(vm: AppViewModel, o: Overlay.Trim) {
                 SwitchRow(stringResource(R.string.write_speed), null, withSpeed) { withSpeed = it }
                 SwitchRow(stringResource(R.string.write_position), null, withPosition) { withPosition = it }
             }
-            val text = ClipText(withTime && hasTime, withSpeed && hasGps, withPosition && hasGps)
+            SwitchRow(stringResource(R.string.plate), plate.ifBlank { null }, withPlate && plate.isNotBlank()) { if (it && plate.isBlank()) editPlate = true else withPlate = it }
+            SwitchRow(stringResource(R.string.hide_part), stringResource(R.string.hide_part_desc), hiding) { hiding = it }
+            val area = hide.takeIf { hiding }?.let { Area(it[0], it[1], it[2], it[3]) }
+            val text = ClipText(withTime && hasTime, withSpeed && hasGps, withPosition && hasGps, if (withPlate) plate else "", area)
             Text(
-                stringResource(if (!hasTime && !hasGps) R.string.write_nothing_known else if (text.any) R.string.clip_reencoded else R.string.clip_lossless),
+                stringResource(if (!hasTime && !hasGps && !text.any) R.string.write_nothing_known else if (text.any) R.string.clip_reencoded else R.string.clip_lossless),
                 Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Button(enabled = ready, onClick = { player.pause(); vm.makeClip(o.file, from, to, text, share = true) }, modifier = Modifier.weight(1f)) {
+                Button(enabled = complete, onClick = { player.pause(); vm.makeClip(o.file, from, to, text, share = true) }, modifier = Modifier.weight(1f)) {
                     Icon(Icons.Filled.Share, null)
                     Spacer(Modifier.width(8.dp))
                     Text(stringResource(R.string.share))
                 }
-                OutlinedButton(enabled = ready, onClick = { player.pause(); vm.makeClip(o.file, from, to, text, share = false) }, modifier = Modifier.weight(1f)) {
+                OutlinedButton(enabled = complete, onClick = { player.pause(); vm.makeClip(o.file, from, to, text, share = false) }, modifier = Modifier.weight(1f)) {
                     Icon(Icons.Filled.SaveAlt, null)
                     Spacer(Modifier.width(8.dp))
                     Text(stringResource(R.string.save))
                 }
             }
+        }
+    }
+}
+
+/** Lies on the picture; a finger draws the part that is to be hidden. */
+@Composable
+private fun MarkArea(area: FloatArray?, modifier: Modifier, onChange: (FloatArray?) -> Unit) {
+    val change by rememberUpdatedState(onChange)
+    var start by remember { mutableStateOf(Offset.Zero) }
+    Canvas(
+        modifier.pointerInput(Unit) {
+            detectDragGestures(onDragStart = { start = it }) { e, _ ->
+                e.consume()
+                val x = e.position.x.coerceIn(0f, size.width.toFloat())
+                val y = e.position.y.coerceIn(0f, size.height.toFloat())
+                val r = floatArrayOf(minOf(start.x, x) / size.width, minOf(start.y, y) / size.height, maxOf(start.x, x) / size.width, maxOf(start.y, y) / size.height)
+                // Too small to hide anything: a slip of the finger.
+                change(r.takeIf { r[2] - r[0] > .01f && r[3] - r[1] > .01f })
+            }
+        },
+    ) {
+        val a = area
+        if (a == null) drawRect(Color.White.copy(alpha = .8f), style = Stroke(2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(18f, 14f))))
+        else {
+            val at = Offset(a[0] * size.width, a[1] * size.height)
+            val by = Size((a[2] - a[0]) * size.width, (a[3] - a[1]) * size.height)
+            drawRect(Color(0xCC303030), at, by)
+            drawRect(Amber, at, by, style = Stroke(2.dp.toPx()))
         }
     }
 }

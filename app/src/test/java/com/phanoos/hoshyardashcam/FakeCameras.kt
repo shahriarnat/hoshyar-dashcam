@@ -98,7 +98,7 @@ internal abstract class FakeCamera(private val ip: String, files: List<FakeFile>
         out.flush()
     }
 
-    private fun readLine(c: Socket): String? {
+    protected fun readLine(c: Socket): String? {
         val sb = StringBuilder()
         while (true) {
             val b = c.getInputStream().read()
@@ -377,7 +377,11 @@ internal class FakeAmba(ip: String, files: List<FakeFile>, web: Boolean = false)
                             val count = minOf(q.str("fetch_size")!!.toInt(), f.content.size - from)
                             say(0, ",\"rem_size\":${f.content.size - from - count},\"size\":${f.content.size}")
                             out.flush()
-                            dataLinks.last { !it.isClosed }.getOutputStream().apply { write(f.content, from, count); flush() }
+                            // The second connection may have been made a moment ago, and not be on the list yet.
+                            fun link() = synchronized(dataLinks) { dataLinks.lastOrNull { !it.isClosed } }
+                            val end = System.nanoTime() + 5_000_000_000
+                            while (link() == null && System.nanoTime() < end) Thread.sleep(5)
+                            link()!!.getOutputStream().apply { write(f.content, from, count); flush() }
                         }
                     }
                     else -> say(-23)
@@ -538,13 +542,14 @@ internal fun h264Of(mp4: ByteArray): List<ByteArray> {
         val pps = config + 8 + spsSize + 1
         val sets = start + mp4.copyOfRange(config + 8, config + 8 + spsSize) + start + mp4.copyOfRange(pps + 2, pps + 2 + b.getShort(pps))
         val sizes = table.box("stsz")!!.first
-        val chunks = (table.box("stco") ?: return emptyList()).first
+        val wide = table.box("stco") == null // 64-bit positions
+        val chunks = (table.box(if (wide) "co64" else "stco") ?: return emptyList()).first
         val runs = table.box("stsc")!!.first
         val out = ArrayList<ByteArray>()
         var run = 0
         for (chunk in 1..b.getInt(chunks + 4)) {
             while (run + 1 < b.getInt(runs + 4) && b.getInt(runs + 8 + 12 * (run + 1)) <= chunk) run++
-            var pos = b.getInt(chunks + 4 + 4 * chunk)
+            var pos = b.getInt(chunks + 4 + (if (wide) 8 else 4) * chunk)
             repeat(b.getInt(runs + 8 + 12 * run + 4)) {
                 if (out.size >= b.getInt(sizes + 8)) return@repeat
                 val size = b.getInt(sizes + 4).takeIf { it != 0 } ?: b.getInt(sizes + 12 + 4 * out.size)
@@ -566,6 +571,98 @@ internal fun h264Of(mp4: ByteArray): List<ByteArray> {
     return emptyList()
 }
 
+/** HiSilicon: CGI on port 80 and live pictures over RTSP, whose description has an empty name ("s=") as seen on a GK7201. */
+internal class FakeHisi(ip: String, files: List<FakeFile>, private val pictures: List<ByteArray>) : FakeCamera(ip, files) {
+    /** Type to its possible values; without any, the camera refuses to list them. */
+    private val choices = mapOf(
+        "MEDIAMODE" to "2304X1296P25,1920X1080P30", "Rec_Split_Time" to "1MIN,2MIN,3MIN", "WDR" to "", "OSD" to "0,1",
+        "AUDIO" to "", "VOLUME" to "LOW,MIDDLE,HIGH", "GSR_SENSITIVITY" to "OFF,LOW,MIDDLE,HIGH",
+    )
+    val values = Collections.synchronizedMap(
+        hashMapOf("MEDIAMODE" to "2304X1296P25", "Rec_Split_Time" to "1MIN", "WDR" to "ON", "OSD" to "1", "AUDIO" to "1", "VOLUME" to "HIGH", "GSR_SENSITIVITY" to "LOW"),
+    )
+
+    private fun setting(path: String): String {
+        val refused = "SvrFuncResult=\"-2222\"\r\n"
+        val m = Regex("""/(get|set)(cam|comm)param(capability)?\.cgi\?&(-workmode=NORM_REC&)?-type=(\w+)(?:&-value=(\w+))?$""").find(path) ?: return refused
+        val (verb, kind, all, mode, type, value) = m.destructured
+        val ofCamera = type in setOf("MEDIAMODE", "Rec_Split_Time", "WDR", "OSD")
+        if (type !in values || (kind == "cam") != ofCamera || mode.isNotEmpty() != ofCamera) return refused
+        if (verb == "get") return if (all.isEmpty()) "var value=\"${values[type]}\";\r\n" else choices[type]!!.ifEmpty { null }?.let { "var capability=\"$it\";\r\n" } ?: refused
+        // The resolution can't be changed in the middle of a recording.
+        if (type == "MEDIAMODE" && recording) return refused
+        values[type] = value
+        return "Success\r\n"
+    }
+
+    init {
+        listenExactly(80) { c ->
+            http(c) { p ->
+                when {
+                    "param" in p -> setting(p).toByteArray()
+                    "workmodecmd" in p -> { recording = p.endsWith("-cmd=start"); "Success\r\n".toByteArray() }
+                    "getdeviceattr" in p -> "var model=\"\";\r\nvar softversion=\"GST-1296PG83-20250312\";\r\nvar boardVersion=\"gk7201\";\r\n".toByteArray()
+                    "client.cgi" in p || "getcamchnl" in p -> "Success\r\n".toByteArray()
+                    else -> null
+                }
+            }
+        }
+        listenExactly(554, ::rtsp)
+    }
+
+    private fun units(picture: ByteArray): List<ByteArray> {
+        val starts = (0..picture.size - 4).filter { i -> picture[i].toInt() == 0 && picture[i + 1].toInt() == 0 && picture[i + 2].toInt() == 0 && picture[i + 3].toInt() == 1 }
+        return starts.mapIndexed { n, s -> picture.copyOfRange(s + 4, starts.getOrNull(n + 1) ?: picture.size) }
+    }
+
+    private fun rtsp(c: Socket) {
+        val out = c.getOutputStream()
+        while (true) {
+            val lines = generateSequence { readLine(c) }.takeWhile { it.isNotEmpty() }.toList()
+            if (lines.isEmpty()) return
+            log += lines.first()
+            val seq = lines.first { it.startsWith("CSeq", true) }
+            var body = ""
+            val more = when (lines.first().substringBefore(' ')) {
+                "OPTIONS" -> "Public: OPTIONS, DESCRIBE, SETUP, PLAY, TEARDOWN\r\n"
+                "DESCRIBE" -> {
+                    val sets = units(pictures.first()).take(2).joinToString(",") { java.util.Base64.getEncoder().encodeToString(it) }
+                    body = "v=0\r\no=- 1 1 IN IP4 0.0.0.0\r\ns=\r\nc=IN IP4 0.0.0.0\r\nt=0 0\r\nm=video 0 RTP/AVP 96\r\na=control:trackID=0\r\n" +
+                        "a=rtpmap:96 H264/90000\r\na=fmtp:96 packetization-mode=1;sprop-parameter-sets=$sets\r\n"
+                    "Content-Type: application/sdp\r\nContent-Length: ${body.length}\r\n"
+                }
+                "SETUP" -> "Transport: RTP/AVP/TCP;unicast;interleaved=0-1\r\nSession: 1234\r\n"
+                else -> "Session: 1234\r\n"
+            }
+            synchronized(out) { out.write("RTSP/1.0 200 OK\r\n$seq\r\n$more\r\n$body".toByteArray()) }
+            if (lines.first().startsWith("PLAY")) thread(isDaemon = true) { runCatching { play(out) } }
+        }
+    }
+
+    private fun play(out: OutputStream) {
+        var seq = 0
+        var n = 0
+        while (true) {
+            val units = units(pictures[n % pictures.size])
+            for ((i, u) in units.withIndex()) {
+                val parts = if (u.size <= 1400) listOf(u) else (1 until u.size step 1400).map { from ->
+                    val to = minOf(from + 1400, u.size)
+                    val mark = (if (from == 1) 0x80 else 0) or (if (to == u.size) 0x40 else 0) or (u[0].toInt() and 0x1F)
+                    byteArrayOf(((u[0].toInt() and 0x60) or 28).toByte(), mark.toByte()) + u.copyOfRange(from, to)
+                }
+                for ((k, p) in parts.withIndex()) {
+                    val last = i == units.lastIndex && k == parts.lastIndex
+                    val head = ByteBuffer.allocate(16).put('$'.code.toByte()).put(0).putShort((12 + p.size).toShort())
+                        .put(0x80.toByte()).put((96 or (if (last) 0x80 else 0)).toByte()).putShort(seq++.toShort()).putInt(n * 6000).putInt(7)
+                    synchronized(out) { out.write(head.array() + p) }
+                }
+            }
+            n++
+            Thread.sleep(66)
+        }
+    }
+}
+
 /** Arguments: kind, address, folder with sub-folders of videos (file names yyyyMMdd_HHmmss...), JPEG folder or SQLite file. */
 fun main(args: Array<String>) {
     val (kind, ip, folder) = args
@@ -581,6 +678,7 @@ fun main(args: Array<String>) {
         "jieli" -> FakeJieli(ip, files, mapOf(3 to h264Of(files.first { it.name.endsWith("mp4") }.content)))
         "jieli-jpeg" -> FakeJieli(ip, files, mapOf(2 to extra!!.listFiles()!!.sorted().map { it.readBytes() }))
         "allwinner" -> FakeAllwinner(ip, files, extra?.readBytes())
+        "hisi" -> FakeHisi(ip, files, h264Of(files.first { it.name.endsWith("mp4") }.content))
         else -> error("unknown kind $kind")
     }
     println("$kind on $ip:${camera.port} with ${files.size} files")

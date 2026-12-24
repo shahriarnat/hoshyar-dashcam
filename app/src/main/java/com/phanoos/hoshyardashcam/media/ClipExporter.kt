@@ -62,8 +62,8 @@ class ClipExporter(private val source: File, private val progress: (Float) -> Un
         }
     }
 
-    /** Writes [caption] (one string per line, for a position in the video) on the pictures and encodes them again. */
-    fun stamp(fromMs: Long, toMs: Long, target: File, caption: (positionMs: Long) -> List<String>): Result {
+    /** Writes [caption] (one string per line, for a position in the video) on the pictures, makes [hide] unrecognizable and encodes them again. */
+    fun stamp(fromMs: Long, toMs: Long, target: File, hide: Area? = null, caption: (positionMs: Long) -> List<String>): Result {
         val video = open("video/") ?: throw IOException("no video")
         val format = video.format
         var encoder: MediaCodec? = null
@@ -79,7 +79,7 @@ class ClipExporter(private val source: File, private val progress: (Float) -> Un
             val (enc, size) = startEncoder(format)
             encoder = enc.first
             encoderInput = enc.second
-            painter = FramePainter(enc.second, size.first, size.second)
+            painter = FramePainter(enc.second, size.first, size.second, hide)
             enc.first.start()
             // A video that is stored turned (camera mounted upside down) is turned upright by the decoder.
             val dec = MediaCodec.createDecoderByType(format.getString(MediaFormat.KEY_MIME)!!).also { decoder = it }

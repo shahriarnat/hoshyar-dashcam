@@ -187,7 +187,7 @@
     <!-- About -->
     <string name="about_text">هوشیار دش‌کم یک نرم‌افزار کاملاً رایگان و متن‌باز برای مشاهده و مدیریت دوربین‌های خودرو (دش‌کم) از طریق وای‌فای است. بدون تبلیغات، بدون حساب کاربری، بدون لایسنس و بدون ارسال هیچ داده شخصی؛ اینترنت فقط برای نقشه استفاده می‌شود.</string>
     <string name="features_title">امکانات</string>
-    <string name="features_list">• تشخیص خودکار دوربین (Novatek، Viidure، HiSilicon، MStar، Allwinner، JieLi، GoPlus، iCatch، Ambarella و عمومی)\n• اتصال یک‌لمسی به وای‌فای دوربین بدون خروج از برنامه\n• اتصال خودکار وقتی گوشی به وای‌فای دوربین ذخیره‌شده وصل شود\n• چند دوربین: ذخیره وای‌فای، IP، پروتکل و رمز هر دوربین با یک نام\n• پخش زنده با تأخیر کم، تمام‌صفحه و عکس از تصویر\n• شروع/توقف ضبط و عکس‌برداری از راه دور\n• مرور فایل‌ها به تفکیک عادی/رویداد/پارک/عکس با پیش‌نمایش\n• دانلود گروهی با ادامه دانلود قطع‌شده\n• دانلود خودکار فیلم‌های تصادف/رویداد\n• پخش مستقیم از کارت دوربین بدون دانلود\n• پخش‌کننده با سرعت ۰٫۲۵ تا ۸ برابر و حرکت فریم به فریم\n• نمایش مسیر GPS روی نقشه همگام با ویدیو، سرعت و مسافت\n• خروجی مسیر به GPX\n• دید در شب: روشن کردن تصویر تاریک در پخش زنده و پخش فیلم\n• برش و ارسال بخشی از فیلم، با امکان نوشتن تاریخ، سرعت و موقعیت روی تصویر\n• گزارش سفر هر روز: مسافت، زمان رانندگی، سرعت میانگین و بیشترین سرعت روی نقشه\n• سقف فضای گوشی با حذف خودکار قدیمی‌ترین فیلم‌های عادی (فیلم‌های رویداد حذف نمی‌شوند)\n• تایم‌لاین روزانه: پخش پشت‌سرهم، نشانه رویدادها، دوربین جلو/عقب\n• نقشه آفلاین (ایران و کشورهای همسایه) که روی وای‌فای دوربین هم کار می‌کند\n• تنظیمات دوربین، همگام‌سازی ساعت و فرمت کارت\n• گالری با اشتراک‌گذاری و ذخیره در گالری گوشی\n• باز کردن فیلم‌های دش‌کم از مدیر فایل\n• ابزار عیب‌یابی برای دوربین‌های ناشناخته\n• رابط فارسی و انگلیسی</string>
+    <string name="features_list">• تشخیص خودکار دوربین (Novatek، Viidure، HiSilicon، MStar، Allwinner، JieLi، GoPlus، iCatch، Ambarella و عمومی)\n• اتصال یک‌لمسی به وای‌فای دوربین بدون خروج از برنامه\n• اتصال خودکار وقتی گوشی به وای‌فای دوربین ذخیره‌شده وصل شود\n• چند دوربین: ذخیره وای‌فای، IP، پروتکل و رمز هر دوربین با یک نام\n• پخش زنده با تأخیر کم، تمام‌صفحه و عکس از تصویر\n• شروع/توقف ضبط و عکس‌برداری از راه دور\n• مرور فایل‌ها به تفکیک عادی/رویداد/پارک/عکس با پیش‌نمایش\n• دانلود گروهی با ادامه دانلود قطع‌شده\n• دانلود خودکار فیلم‌های تصادف/رویداد\n• پخش مستقیم از کارت دوربین بدون دانلود\n• پخش‌کننده با سرعت ۰٫۲۵ تا ۸ برابر و حرکت فریم به فریم\n• نمایش مسیر GPS روی نقشه همگام با ویدیو، سرعت و مسافت\n• خروجی مسیر به GPX\n• دید در شب: روشن کردن تصویر تاریک در پخش زنده و پخش فیلم\n• برش و ارسال بخشی از فیلم، با امکان نوشتن تاریخ، سرعت و موقعیت روی تصویر\n• گزارش سفر هر روز: مسافت، زمان رانندگی، سرعت میانگین و بیشترین سرعت روی نقشه\n• سقف فضای گوشی با حذف خودکار قدیمی‌ترین فیلم‌های عادی (فیلم‌های رویداد حذف نمی‌شوند)\n• تایم‌لاین روزانه: پخش پشت‌سرهم، نشانه رویدادها، دوربین جلو/عقب\n• نقشه آفلاین (ایران و کشورهای همسایه) که روی وای‌فای دوربین هم کار می‌کند\n• تنظیمات دوربین، همگام‌سازی ساعت و فرمت کارت\n• گالری با اشتراک‌گذاری و ذخیره در گالری گوشی\n• باز کردن فیلم‌های دش‌کم از مدیر فایل\n• ابزار عیب‌یابی برای دوربین‌های ناشناخته\n• تنظیمات خود دوربین‌های HiSilicon: کیفیت، صدا، حسگر ضربه، WDR و بقیه\n• هشدار سرعت و یادآوری استراحت با GPS گوشی\n• دکمه SOS برای تماس یا پیامک همراه با موقعیت\n• قفل برنامه با اثر انگشت، چهره یا رمز گوشی\n• پوشاندن چهره یا پلاک و نوشتن متن دلخواه روی برش‌ها\n• تصویر آینه‌ای یا وارونه، ظاهر روشن و تیره\n• تقویم شمسی یا میلادی، کیلومتر یا مایل\n• حذف خودکار فیلم‌های عادی پس از چند روز\n• رابط فارسی و انگلیسی</string>
     <string name="licenses_text">کتابخانه‌های استفاده‌شده همگی متن‌باز و رایگان هستند: AndroidX و Jetpack Compose، Media3 ExoPlayer، OkHttp، Coil (Apache 2.0) و osmdroid با نقشه OpenStreetMap (© مشارکت‌کنندگان OpenStreetMap، ODbL)؛ Mapsforge و osmdroid-mapsforge (LGPLv3).</string>
     <!-- Offline maps -->
     <string name="map_offline">نقشه آفلاین</string>
@@ -289,7 +289,7 @@
     <string name="storage_limit_confirm">برای رسیدن به این سقف، همین حالا %1$d فیلم قدیمی (%2$s) از گوشی حذف می‌شود. این کار قابل بازگشت نیست.</string>
     <string name="no_limit">بدون سقف</string>
     <string name="n_gigabytes">%1$d گیگابایت</string>
-    <string name="msg_cleaned_up">برای باز شدن جا، %1$d فیلم قدیمی از گوشی حذف شد</string>
+    <string name="msg_cleaned_up">%1$d فیلم قدیمی از گوشی حذف شد</string>
     <!-- Clips -->
     <string name="trim">برش فیلم</string>
     <string name="clips">برش‌ها</string>
@@ -315,4 +315,79 @@
     <string name="reading_gps">در حال خواندن GPS فیلم‌های این روز…</string>
     <string name="no_trips">در فیلم‌های این روز مسیری با GPS پیدا نشد.</string>
     <string name="trip_n">سفر %1$d</string>
+    <!-- 1.6.0 -->
+    <string name="on">روشن</string>
+    <string name="set_format">فرمت ضبط (H.264 / H.265)</string>
+    <string name="set_speedstamp">نوشتن سرعت روی فیلم</string>
+    <string name="set_gpsstamp">نوشتن موقعیت روی فیلم</string>
+    <string name="set_keytone">صدای کلیدها</string>
+    <string name="set_bootsound">صدای روشن شدن دوربین</string>
+    <string name="set_voice">فرمان صوتی</string>
+    <string name="set_timelapse_time">مدت تایم‌لپس</string>
+    <string name="set_timelapse_interval">فاصله عکس‌های تایم‌لپس</string>
+    <string name="set_adas">هشدار خط و فاصله (ADAS)</string>
+    <string name="mirror_picture">تصویر آینه‌ای</string>
+    <string name="mirror_picture_desc">جای چپ و راست عوض می‌شود؛ فقط در نمایش، خود فیلم تغییر نمی‌کند</string>
+    <string name="turn_picture">وارونه کردن تصویر</string>
+    <string name="turn_picture_desc">برای دوربینی که سروته نصب شده؛ فقط در نمایش</string>
+    <string name="plate">پلاک یا متن دلخواه</string>
+    <string name="plate_desc">هنگام برش فیلم می‌توانید آن را روی تصویر بنویسید</string>
+    <string name="plate_hint">مثلاً ۱۲ ب ۳۴۵ ایران ۶۷</string>
+    <string name="hide_part">پوشاندن بخشی از تصویر</string>
+    <string name="hide_part_desc">برای پنهان کردن چهره یا پلاک، روی تصویر بالا با انگشت کادر بکشید. کادر ثابت است و همراه خودرو حرکت نمی‌کند</string>
+    <string name="sec_safety">رانندگی و ایمنی</string>
+    <string name="speed_alert">هشدار سرعت</string>
+    <string name="speed_alert_desc">وقتی پخش زنده باز است، با GPS گوشی سرعت را نشان می‌دهد و بالاتر از این حد بوق می‌زند</string>
+    <string name="too_fast">بیشتر از %1$s</string>
+    <string name="break_alert">یادآوری استراحت</string>
+    <string name="break_alert_desc">پس از این مدت رانندگی، وقتی پخش زنده باز است، یادآوری می‌کند</string>
+    <string name="take_a_break">وقت استراحت است</string>
+    <string name="alerts_need_location">این هشدار به دسترسی موقعیت مکانی نیاز دارد. آن را در «مجوزهای برنامه» روشن کنید.</string>
+    <string name="sos">تماس اضطراری</string>
+    <string name="sos_contact">شماره اضطراری</string>
+    <string name="sos_contact_desc">دکمه SOS در صفحه دوربین، تماس یا پیامک همراه با موقعیت شما را آماده می‌کند</string>
+    <string name="sos_question">با %1$s چه کنم؟ برنامه تلفن یا پیامک باز می‌شود و خودتان تماس یا ارسال را می‌زنید.</string>
+    <string name="sos_call">تماس</string>
+    <string name="sos_sms">پیامک با موقعیت</string>
+    <string name="sos_message">به کمک نیاز دارم. موقعیت من:</string>
+    <string name="phone_number">شماره تلفن</string>
+    <string name="no_app_for_this">برنامه‌ای برای این کار در گوشی نیست</string>
+    <string name="sec_privacy">حریم خصوصی</string>
+    <string name="app_lock">قفل برنامه</string>
+    <string name="app_lock_desc">باز شدن برنامه با اثر انگشت، چهره یا رمز گوشی</string>
+    <string name="phone_has_no_lock">اول برای خود گوشی رمز یا اثر انگشت بگذارید</string>
+    <string name="app_is_locked">برنامه قفل است</string>
+    <string name="unlock">باز کردن قفل</string>
+    <string name="permissions">مجوزهای برنامه</string>
+    <string name="permissions_desc">موقعیت مکانی، دستگاه‌های نزدیک و بقیه</string>
+    <string name="notifications">اعلان‌ها</string>
+    <string name="notifications_desc">تنظیم اعلان‌های دانلود در گوشی</string>
+    <string name="theme">ظاهر</string>
+    <string name="theme_dark">تیره</string>
+    <string name="theme_light">روشن</string>
+    <string name="theme_system">مانند گوشی</string>
+    <string name="calendar">تقویم</string>
+    <string name="calendar_auto">بر اساس زبان برنامه</string>
+    <string name="calendar_persian">شمسی</string>
+    <string name="calendar_gregorian">میلادی</string>
+    <string name="speed_unit">واحد سرعت و مسافت</string>
+    <string name="unit_km">کیلومتر</string>
+    <string name="unit_miles">مایل</string>
+    <string name="keep_days">حذف خودکار پس از مدت</string>
+    <string name="keep_days_desc">فیلم‌های عادی و پارک که از دانلودشان این مدت گذشته حذف می‌شوند. فیلم‌های رویداد، عکس‌ها و برش‌ها می‌مانند</string>
+    <string name="keep_days_confirm">با این انتخاب، همین حالا %1$d فیلم قدیمی (%2$s) از گوشی حذف می‌شود. این کار قابل بازگشت نیست.</string>
+    <string name="keep_forever">هیچ‌وقت</string>
+    <string name="help">راهنما</string>
+    <string name="help_desc">اتصال به دوربین و حل مشکل‌های رایج</string>
+    <string name="help_text">اگر دوربین پیدا نشد: وای‌فای گوشی را روی شبکه دوربین بگذارید، VPN را خاموش کنید و اگر گوشی گفت «اینترنت ندارد»، اتصال را نگه دارید.\n\nاگر تصویر زنده نیامد: در صفحه دوربین منبع پخش دیگری را انتخاب کنید یا در تنظیمات «RTSP از طریق TCP» را تغییر دهید.\n\nکیفیت ضبط، صدا، حسگر ضربه و حالت پارک را خود دوربین انجام می‌دهد. در «تنظیمات دوربین» فقط گزینه‌هایی دیده می‌شود که دوربین شما دارد.\n\nاگر مشکل ماند، متن «عیب‌یابی» را کپی کنید و همراه گزارش خطا بفرستید.</string>
+    <string name="check_update">به‌روزرسانی برنامه</string>
+    <string name="check_update_desc">باز کردن صفحه نسخه‌ها در گیت‌هاب؛ به اینترنت نیاز دارد</string>
+    <string name="reset_settings">بازگشت به تنظیمات اولیه</string>
+    <string name="reset_settings_desc">دوربین‌های ذخیره‌شده و فیلم‌ها می‌مانند</string>
+    <string name="reset_settings_confirm">همه تنظیمات برنامه، از جمله قفل برنامه، شماره اضطراری و وای‌فای و IP واردشده در همین صفحه، پاک می‌شود. دوربین‌های ذخیره‌شده و فیلم‌ها می‌مانند.</string>
+    <string name="reset_now">پاک کردن تنظیمات</string>
+    <string name="msg_phone_hot">گوشی خیلی داغ شده است. آن را از آفتاب دور کنید و پخش را ببندید.</string>
+    <string name="no_sd_card">کارت حافظه‌ای در دوربین پیدا نشد؛ دوربین چیزی ضبط نمی‌کند.</string>
+    <plurals name="n_days"><item quantity="one">%d روز</item><item quantity="other">%d روز</item></plurals>
+    <plurals name="n_hours"><item quantity="one">%d ساعت</item><item quantity="other">%d ساعت</item></plurals>
 </resources>

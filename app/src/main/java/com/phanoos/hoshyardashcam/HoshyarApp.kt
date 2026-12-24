@@ -37,6 +37,7 @@ class HoshyarApp : Application(), SingletonImageLoader.Factory {
     override fun onCreate() {
         super.onCreate()
         prefs = Prefs(this)
+        com.phanoos.hoshyardashcam.ui.Look.load(prefs)
         profiles = com.phanoos.hoshyardashcam.data.CameraProfiles(this)
         media = LocalMedia(this)
         tracks = GpsTracks(cacheDir.resolve("gps"))

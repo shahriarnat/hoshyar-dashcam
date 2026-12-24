@@ -10,7 +10,7 @@ package com.phanoos.hoshyardashcam.cam
 class HisiCam(host: String, private val phoneIp: () -> String?) : HttpCam(host) {
     override val protocolId = "hisilicon"
     override val protocolName = "HiSilicon (HiDvr)"
-    override val features = setOf(Feature.RECORD, Feature.PHOTO, Feature.TIME_SYNC, Feature.FORMAT, Feature.DELETE, Feature.SD_INFO)
+    override val features = setOf(Feature.RECORD, Feature.PHOTO, Feature.TIME_SYNC, Feature.FORMAT, Feature.DELETE, Feature.SD_INFO, Feature.SETTINGS)
 
     private var recordingKnown: Boolean? = null
 
@@ -114,6 +114,45 @@ class HisiCam(host: String, private val phoneIp: () -> String?) : HttpCam(host) 
 
     override suspend fun takePhoto(): Boolean = cgi("workmodecmd", "-cmd=trigger") != null
 
+    /** The value called [name] in the answer to a question about a setting; null if the camera does not know it. */
+    private suspend fun ask(verb: String, item: Item, name: String): String? =
+        cgi(verb.replace("*", if (item.common) "comm" else "cam"), item.query)?.let(::vars)?.get(name)?.takeIf { it.isNotEmpty() }
+
+    /** Asks for each setting the family has; a camera refuses the ones it does not have. */
+    override suspend fun settings(): List<CamSetting> {
+        val out = ArrayList<CamSetting>()
+        for (item in ITEMS) {
+            // No answer at all: the camera is gone, or cannot do this. Do not wait for every other setting too.
+            val r = fetchOrNull("/cgi-bin/hisnet/${if (item.common) "getcommparam" else "getcamparam"}.cgi?&${item.query}") ?: break
+            val current = r.body.takeIf { "=\"" in it && !REFUSED.containsMatchIn(it) }?.let(::vars)?.get("value")?.takeIf { it.isNotEmpty() } ?: continue
+            val values = ask("get*paramcapability", item, "capability")?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }?.distinct()
+                ?: SWITCHES.firstOrNull { s -> s.any { it.equals(current, true) } }
+                ?: continue
+            if (values.size < 2) continue
+            out += CamSetting(item.type, item.title, values.map { SettingOption(it, label(it, values)) }, current)
+        }
+        return out
+    }
+
+    /** Switches are only called "Off" and "On" when there is nothing else to choose. */
+    private fun label(value: String, all: List<String>): String =
+        if (all.size != 2 || SWITCHES.none { s -> s.all { v -> all.any { it.equals(v, true) } } }) value
+        else if (value == "1" || value.equals("on", true)) "On" else "Off"
+
+    override suspend fun applySetting(key: String, value: String): Boolean {
+        val item = ITEMS.firstOrNull { it.type == key } ?: return false
+        val name = if (item.common) "setcommparam" else "setcamparam"
+        val query = item.query + "&-value=" + java.net.URLEncoder.encode(value, "UTF-8")
+        if (cgi(name, query) != null) return true
+        // Some settings can't be changed while the camera records.
+        if (cgi("workmodecmd", "-cmd=stop") == null) return false
+        return try {
+            cgi(name, query) != null
+        } finally {
+            recordingKnown = cgi("workmodecmd", "-cmd=start") != null
+        }
+    }
+
     override suspend fun syncTime(): Boolean = cgi("setsystime", "-time=" + now("yyyyMMddHHmmss")) != null
 
     override suspend fun formatSd(): Boolean = cgi("sdcommand", "-format") != null
@@ -128,7 +167,39 @@ class HisiCam(host: String, private val phoneIp: () -> String?) : HttpCam(host) 
 
     override suspend fun heartbeat(): Boolean = (cgi("getdeviceattr") ?: cgi("getdevattr") ?: cgi("getsdstatus")) != null
 
+    /** One setting. [common]: of the whole device, otherwise of its normal recording mode. */
+    private class Item(val type: String, val title: String, val common: Boolean = true) {
+        val query = if (common) "-type=$type" else "-workmode=NORM_REC&-type=$type"
+    }
+
     private companion object {
+        val SWITCHES = listOf(listOf("0", "1"), listOf("OFF", "ON"))
+        val ITEMS = listOf(
+            Item("MEDIAMODE", "Video resolution", common = false),
+            Item("ENC_PAYLOAD_TYPE", "Video format", common = false),
+            Item("Rec_Split_Time", "Loop recording", common = false),
+            Item("WDR", "WDR / HDR", common = false),
+            Item("EV", "Exposure (EV)", common = false),
+            Item("MIRROR", "Mirror picture", common = false),
+            Item("FLIP", "Turn picture over", common = false),
+            Item("ANTIFLICKER", "Light frequency", common = false),
+            Item("OSD", "Date stamp", common = false),
+            Item("SPEED_OSD", "Speed stamp", common = false),
+            Item("GPS_OSD", "Position stamp", common = false),
+            Item("AUDIO", "Audio recording"),
+            Item("VOLUME", "Speaker volume"),
+            Item("KEYTONE", "Button sounds"),
+            Item("BOOTSOUND", "Start-up sound"),
+            Item("SPEECH", "Voice control"),
+            Item("GSR_SENSITIVITY", "G-sensor sensitivity"),
+            Item("GSR_PARKING", "Parking G-sensor"),
+            Item("LOW_FPS_REC", "Time-lapse"),
+            Item("LOW_FPS_REC_TIME", "Time-lapse duration"),
+            Item("LOW_FPS_REC_INTERVAL", "Time-lapse interval"),
+            Item("ADAS", "Driver assistance"),
+            Item("SPEED_UNIT", "Speed unit"),
+            Item("SCREEN_DORMANT", "Screen saver"),
+        )
         /** name="value" or name=value */
         val VAR = Regex("\\b(\\w+)\\s*=\\s*(?:\"([^\"\\r\\n]*)\"|([^\";\\r\\n]*))")
         val REFUSED = Regex("SvrFuncResult\\s*=\\s*\"?-")

@@ -3,6 +3,7 @@ package com.phanoos.hoshyardashcam.ui
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.ColorMatrixColorFilter
+import android.graphics.Matrix
 import android.graphics.Paint
 import android.view.TextureView
 import android.view.View
@@ -70,6 +71,8 @@ object NightVision {
      * some Android versions put it into `view.bitmap` too, others do not.
      */
     fun show(view: TextureView, level: Int) {
+        view.scaleX = if (Look.mirror != Look.turned) -1f else 1f
+        view.scaleY = if (Look.turned) -1f else 1f
         val frame = view.parent as? View ?: return
         val paint = paint(level)
         frame.setLayerType(if (paint == null) View.LAYER_TYPE_NONE else View.LAYER_TYPE_HARDWARE, paint)
@@ -81,7 +84,14 @@ object NightVision {
     }
 
     /** The current picture as it is seen on the screen. */
-    fun grab(view: TextureView, level: Int): Bitmap? = view.bitmap?.let { brighten(it, level) }
+    fun grab(view: TextureView, level: Int): Bitmap? = view.bitmap?.let { brighten(turn(it), level) }
+
+    /** The picture mirrored or turned over like on the screen. */
+    fun turn(picture: Bitmap): Bitmap {
+        if (!Look.mirror && !Look.turned) return picture
+        val m = Matrix().apply { setScale(if (Look.mirror != Look.turned) -1f else 1f, if (Look.turned) -1f else 1f) }
+        return Bitmap.createBitmap(picture, 0, 0, picture.width, picture.height, m, false)
+    }
 }
 
 /** Shows the night vision level on top of a video; each tap goes one level up, then back to off. */

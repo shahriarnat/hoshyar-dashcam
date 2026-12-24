@@ -110,6 +110,7 @@ private fun ConnectPanel(vm: AppViewModel, conn: Conn) {
     val hasProfiles = profiles.isNotEmpty()
     Column(Modifier.fillMaxSize()) {
         TopBar(stringResource(R.string.app_name), null, stringResource(R.string.tagline)) {
+            SosButton(vm)
             IconButton(onClick = { vm.open(Overlay.Debug) }) { Icon(Icons.Filled.BugReport, stringResource(R.string.diagnostics)) }
         }
         Column(
@@ -212,12 +213,13 @@ private fun ConnectedLive(vm: AppViewModel, conn: Conn.Connected, fullscreen: Bo
     var localEpoch by remember { mutableIntStateOf(0) }
     val features = vm.cam?.features.orEmpty()
     val profile by vm.activeProfile.collectAsStateWithLifecycle()
+    val sd by vm.sdInfo.collectAsStateWithLifecycle()
 
     // Automatically fall through the candidate stream URLs until one plays.
     LaunchedEffect(liveState) {
         val st = liveState
+        if (st is LiveState.Error) vm.addLog("Live failed (${sources.getOrNull(srcIdx)?.url?.let(::shortUrl)}): ${st.message}")
         if (st is LiveState.Error && srcIdx < sources.lastIndex) {
-            vm.addLog("Live failed (${sources.getOrNull(srcIdx)?.url?.let(::shortUrl)}): ${st.message}")
             delay(400)
             srcIdx++
         }
@@ -234,19 +236,21 @@ private fun ConnectedLive(vm: AppViewModel, conn: Conn.Connected, fullscreen: Bo
                     // The camera login only goes to the camera itself, not to a custom stream elsewhere.
                     login = vm.camLogin?.takeIf { vm.cam?.host?.let(::hostOnly) == hostOnly(src.url) },
                     night = night,
+                    onSdp = { vm.addLog("Stream description:\n" + it.trim()) },
                 )
             }
             when (val st = liveState) {
-                LiveState.Loading -> CircularProgressIndicator()
+                LiveState.Loading -> CircularProgressIndicator(color = Amber)
                 is LiveState.Error -> if (srcIdx >= sources.lastIndex) Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(16.dp)) {
                     Text(stringResource(R.string.live_failed), color = Color.White, textAlign = TextAlign.Center)
                     Text(st.message, color = Color.White.copy(alpha = .6f), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
-                    TextButton(onClick = { srcIdx = 0; localEpoch++ }) { Text(stringResource(R.string.retry)) }
+                    TextButton(onClick = { srcIdx = 0; localEpoch++ }) { Text(stringResource(R.string.retry), color = Amber) }
                 }
                 else -> {}
             }
             if (recording == true) RecBadge(Modifier.align(Alignment.TopStart).padding(10.dp))
             NightButton(vm, Modifier.align(Alignment.TopEnd).padding(8.dp))
+            DriveAlerts(vm, Modifier.align(Alignment.TopCenter).padding(8.dp))
             if (fullscreen) {
                 Row(Modifier.align(Alignment.BottomCenter).padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     ControlButtons(vm, features, recording, grabber, muted, { muted = it }, fullscreen, setFullscreen, compact = true)
@@ -267,6 +271,7 @@ private fun ConnectedLive(vm: AppViewModel, conn: Conn.Connected, fullscreen: Bo
             (profile?.let { "${it.name} · " } ?: "") +
                 ltr("${conn.info.protocol} · ${conn.info.host}" + if (conn.info.firmware.isNotBlank()) " · ${conn.info.firmware}" else ""),
         ) {
+            SosButton(vm)
             if (Feature.SETTINGS in features || Feature.TIME_SYNC in features) {
                 IconButton(onClick = { vm.open(Overlay.CamSettings) }) { Icon(Icons.Filled.Tune, stringResource(R.string.cam_settings)) }
             }
@@ -282,6 +287,10 @@ private fun ConnectedLive(vm: AppViewModel, conn: Conn.Connected, fullscreen: Bo
             ) {
                 ControlButtons(vm, features, recording, grabber, muted, { muted = it }, fullscreen, setFullscreen, compact = false)
             }
+            if (sd?.noCard == true) Card(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 8.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
+            ) { Text(stringResource(R.string.no_sd_card), Modifier.padding(14.dp), color = MaterialTheme.colorScheme.onErrorContainer) }
             if (profile == null) SaveThisCameraCard(vm, Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 8.dp))
             if (sources.size > 1) {
                 SectionTitle(stringResource(R.string.stream_source))
@@ -335,7 +344,7 @@ private fun ControlButtons(
     if (Feature.PHOTO in features) {
         RoundAction(Icons.Filled.CameraAlt, stringResource(R.string.cam_photo), MaterialTheme.colorScheme.secondary, compact) { vm.remotePhoto() }
     }
-    RoundAction(Icons.Filled.PhotoCamera, stringResource(R.string.snapshot), Amber, compact) { vm.saveSnapshot(grabber.grab?.invoke()) }
+    RoundAction(Icons.Filled.PhotoCamera, stringResource(R.string.snapshot), if (compact) Amber else MaterialTheme.colorScheme.primary, compact) { vm.saveSnapshot(grabber.grab?.invoke()) }
     RoundAction(
         if (muted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
         stringResource(R.string.audio), MaterialTheme.colorScheme.onSurfaceVariant, compact,

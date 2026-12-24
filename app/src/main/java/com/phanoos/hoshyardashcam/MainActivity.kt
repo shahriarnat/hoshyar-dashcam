@@ -1,19 +1,24 @@
 package com.phanoos.hoshyardashcam
 
 import android.Manifest
+import android.app.KeyguardManager
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.runtime.getValue
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.phanoos.hoshyardashcam.ui.AppRoot
 import com.phanoos.hoshyardashcam.ui.HoshyarTheme
+import com.phanoos.hoshyardashcam.ui.LockScreen
 import kotlinx.coroutines.launch
 
 class MainActivity : AppCompatActivity() {
@@ -22,6 +27,9 @@ class MainActivity : AppCompatActivity() {
     private val permissionLauncher = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { }
     private val localNetworkLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { vm.onLocalNetworkAnswer(it) }
     private val notificationLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+
+    private val ownerLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { if (it.resultCode == RESULT_OK) vm.unlock() }
+    private var heatListener: Any? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -39,9 +47,35 @@ class MainActivity : AppCompatActivity() {
         }
         setContent {
             HoshyarTheme {
-                AppRoot(vm)
+                val locked by vm.locked.collectAsStateWithLifecycle()
+                if (locked) LockScreen(::askWhoItIs) else AppRoot(vm)
             }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        vm.onShown()
+        if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(!vm.prefs.appLock)
+        if (Build.VERSION.SDK_INT >= 29) {
+            val l = PowerManager.OnThermalStatusChangedListener { vm.onHeat(it) }
+            getSystemService(PowerManager::class.java).addThermalStatusListener(mainExecutor, l)
+            heatListener = l
+        }
+    }
+
+    override fun onStop() {
+        if (Build.VERSION.SDK_INT >= 29) (heatListener as? PowerManager.OnThermalStatusChangedListener)?.let { getSystemService(PowerManager::class.java).removeThermalStatusListener(it) }
+        if (!isChangingConfigurations) vm.onHidden()
+        super.onStop()
+    }
+
+    /** Fingerprint, face or PIN: whatever the phone itself is locked with. */
+    @Suppress("DEPRECATION") // The replacement needs another library and does the same.
+    private fun askWhoItIs() {
+        val ask = getSystemService(KeyguardManager::class.java).createConfirmDeviceCredentialIntent(getString(R.string.app_name), null)
+        // No lock on the phone any more: it could only be taken off by its owner.
+        if (ask == null) vm.unlock() else ownerLauncher.launch(ask)
     }
 
     override fun onNewIntent(intent: Intent) {

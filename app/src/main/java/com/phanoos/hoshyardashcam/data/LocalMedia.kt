@@ -6,6 +6,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
+import android.system.Os
 import android.provider.MediaStore
 import androidx.core.content.FileProvider
 import androidx.core.content.edit
@@ -52,6 +53,10 @@ internal fun surplusOf(deletable: List<StoredVideo>, used: Long, limit: Long): L
     var left = used
     return deletable.sortedBy { it.time }.takeWhile { v -> (left > limit).also { if (it) left -= v.size } }.map { it.file }
 }
+
+/** Which of the [videos] came to the phone more than [days] days ago. */
+internal fun expiredOf(videos: List<StoredVideo>, days: Int, now: Long): List<File> =
+    videos.filter { it.time < now - days * 86_400_000L }.map { it.file }
 
 /** Files downloaded from the camera, stored in the app's own media folder (no storage permission needed). */
 class LocalMedia(private val context: Context) {
@@ -121,12 +126,24 @@ class LocalMedia(private val context: Context) {
     /** The videos that have to go to get below [limit] bytes; only normal and parking videos, the oldest first. */
     suspend fun surplus(limit: Long, keep: Set<File> = emptySet()): List<File> = withContext(Dispatchers.IO) {
         if (limit <= 0) return@withContext emptyList()
+        surplusOf(deletable(keep), usedBytes(), limit)
+    }
+
+    /** The videos that came to the phone more than [days] days ago, of the same kinds. */
+    suspend fun expired(days: Int, keep: Set<File> = emptySet()): List<File> = withContext(Dispatchers.IO) {
+        if (days <= 0) emptyList() else expiredOf(
+            // The date of the file is the one of the recording. When it came here only the time of its last change of any kind tells.
+            deletable(keep).map { StoredVideo(it.file, it.size, runCatching { Os.stat(it.file.path).st_ctime * 1000 }.getOrDefault(Long.MAX_VALUE)) },
+            days, System.currentTimeMillis(),
+        )
+    }
+
+    private suspend fun deletable(keep: Set<File>): List<StoredVideo> {
         val locked = marks.getStringSet(LOCKED, null).orEmpty()
-        val old = list().filter {
+        return list().filter {
             it.isVideo && !it.isClip && (it.category == Category.NORMAL || it.category == Category.PARKING) &&
                 it.file !in keep && markOf(it.file) !in locked && !isInUse(it.file)
         }.map { StoredVideo(it.file, it.size, timeFromFileName(it.name).takeIf { t -> t > 0 } ?: it.time) }
-        surplusOf(old, usedBytes(), limit)
     }
 
     fun usedBytes(): Long = root.walkTopDown().filter { it.isFile }.sumOf { it.length() }

@@ -55,7 +55,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.text.DateFormat
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -98,7 +97,7 @@ fun TripsScreen(vm: AppViewModel) {
     }
     val list = trips
     val shown = remember(list, picked) { picked?.let { listOf(it) } ?: list.orEmpty() }
-    val title = DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(day))
+    val title = fmtDay(day)
     val sum = remember(shown) { TripSum(shown) }
     val numbers = listOf(
         stringResource(R.string.distance) to km(sum.meters),
@@ -122,7 +121,7 @@ fun TripsScreen(vm: AppViewModel) {
         }
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             days.forEach { (d, _) ->
-                FilterChip(selected = d == day, onClick = { day = d }, label = { Text(DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(d))) })
+                FilterChip(selected = d == day, onClick = { day = d }, label = { Text(fmtDay(d)) })
             }
         }
         if (list == null) {
@@ -138,7 +137,7 @@ fun TripsScreen(vm: AppViewModel) {
             Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
                 numbers.forEach { (k, v) ->
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(v, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Amber)
+                        Text(v, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                         Text(k, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
@@ -165,6 +164,6 @@ private fun times(t: Trip): String {
     return f.format(Date(t.start)) + " – " + f.format(Date(t.end))
 }
 
-private fun km(meters: Double) = ltr(String.format(Locale.getDefault(), "%.1f km", meters / 1000))
-private fun kmh(v: Double) = ltr(String.format(Locale.getDefault(), "%.0f km/h", v))
+private fun km(meters: Double) = ltr(fmtDistance(meters))
+private fun kmh(v: Double) = ltr(fmtSpeed(v))
 private fun duration(ms: Long): String = ltr(String.format(Locale.getDefault(), "%d:%02d", ms / 3_600_000, ms / 60_000 % 60))

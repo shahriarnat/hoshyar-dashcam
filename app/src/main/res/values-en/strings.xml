@@ -178,7 +178,7 @@
 
     <string name="about_text">Hoshyar Dashcam is a completely free and open-source app to view and manage Wi-Fi dashcams. No ads, no account, no license, and no personal data sent anywhere; the internet is used only for maps.</string>
     <string name="features_title">Features</string>
-    <string name="features_list">• Automatic camera detection (Novatek, Viidure, HiSilicon, MStar, Allwinner, JieLi, GoPlus, iCatch, Ambarella, generic)\n• One-tap join of the camera Wi-Fi without leaving the app\n• Connects by itself when the phone joins the Wi-Fi of a saved camera\n• Several cameras: save each one\'s Wi-Fi, IP, protocol and login under a name\n• Low-latency live view, fullscreen and snapshots\n• Remote start/stop recording and photo\n• Browse normal/event/parking/photo files with thumbnails\n• Batch download with resume\n• Automatic download of crash/event videos\n• Play straight from the camera card\n• Player with 0.25× to 8× speed and frame stepping\n• GPS route on a map synced with the video, speed and distance\n• Export route as GPX\n• Night vision: brightens dark pictures in live view and playback\n• Cut out and share a part of a video, with date, speed and position on the picture if wanted\n• Trip report for each day: distance, driving time, average and top speed, route on the map\n• Storage limit on the phone: the oldest normal videos make room, event videos are never deleted\n• Day timeline: back-to-back playback, event markers, front/rear\n• Offline maps (Iran and neighbors) that work on the camera Wi-Fi\n• Camera settings, clock sync and card format\n• Gallery with share and save to phone gallery\n• Open dashcam videos from a file manager\n• Diagnostics for unknown cameras\n• Persian and English interface</string>
+    <string name="features_list">• Automatic camera detection (Novatek, Viidure, HiSilicon, MStar, Allwinner, JieLi, GoPlus, iCatch, Ambarella, generic)\n• One-tap join of the camera Wi-Fi without leaving the app\n• Connects by itself when the phone joins the Wi-Fi of a saved camera\n• Several cameras: save each one\'s Wi-Fi, IP, protocol and login under a name\n• Low-latency live view, fullscreen and snapshots\n• Remote start/stop recording and photo\n• Browse normal/event/parking/photo files with thumbnails\n• Batch download with resume\n• Automatic download of crash/event videos\n• Play straight from the camera card\n• Player with 0.25× to 8× speed and frame stepping\n• GPS route on a map synced with the video, speed and distance\n• Export route as GPX\n• Night vision: brightens dark pictures in live view and playback\n• Cut out and share a part of a video, with date, speed and position on the picture if wanted\n• Trip report for each day: distance, driving time, average and top speed, route on the map\n• Storage limit on the phone: the oldest normal videos make room, event videos are never deleted\n• Day timeline: back-to-back playback, event markers, front/rear\n• Offline maps (Iran and neighbors) that work on the camera Wi-Fi\n• Camera settings, clock sync and card format\n• Gallery with share and save to phone gallery\n• Open dashcam videos from a file manager\n• Diagnostics for unknown cameras\n• Settings of HiSilicon cameras: quality, sound, G-sensor, WDR and more\n• Speed warning and break reminder by the phone\'s GPS\n• SOS button for a call or a text message with your position\n• App lock with the phone\'s fingerprint, face or PIN\n• Hide a face or number plate and write your own text on clips\n• Mirrored or turned picture, light and dark appearance\n• Persian or Gregorian calendar, kilometers or miles\n• Normal videos can be deleted after some days\n• Persian and English interface</string>
     <string name="licenses_text">All libraries are free and open source: AndroidX and Jetpack Compose, Media3 ExoPlayer, OkHttp, Coil (Apache 2.0) and osmdroid with OpenStreetMap maps (© OpenStreetMap contributors, ODbL); Mapsforge and osmdroid-mapsforge (LGPLv3).</string>
     <!-- Offline maps -->
     <string name="map_offline">Offline map</string>
@@ -280,7 +280,7 @@
     <string name="storage_limit_confirm">To get below this limit, %1$d old video(s) (%2$s) will be deleted from the phone now. This cannot be undone.</string>
     <string name="no_limit">No limit</string>
     <string name="n_gigabytes">%1$d GB</string>
-    <string name="msg_cleaned_up">%1$d old video(s) deleted from the phone to make room</string>
+    <string name="msg_cleaned_up">%1$d old video(s) deleted from the phone</string>
     <!-- Clips -->
     <string name="trim">Cut a clip</string>
     <string name="clips">Clips</string>
@@ -306,4 +306,79 @@
     <string name="reading_gps">Reading the GPS data of this day\'s videos…</string>
     <string name="no_trips">No route with GPS found in the videos of this day.</string>
     <string name="trip_n">Trip %1$d</string>
+    <!-- 1.6.0 -->
+    <string name="on">On</string>
+    <string name="set_format">Video format (H.264 / H.265)</string>
+    <string name="set_speedstamp">Speed on the video</string>
+    <string name="set_gpsstamp">Position on the video</string>
+    <string name="set_keytone">Button sounds</string>
+    <string name="set_bootsound">Start-up sound</string>
+    <string name="set_voice">Voice control</string>
+    <string name="set_timelapse_time">Time-lapse duration</string>
+    <string name="set_timelapse_interval">Time-lapse interval</string>
+    <string name="set_adas">Lane and distance warning (ADAS)</string>
+    <string name="mirror_picture">Mirror picture</string>
+    <string name="mirror_picture_desc">Swaps left and right; only on the screen, the video itself is not changed</string>
+    <string name="turn_picture">Turn picture over</string>
+    <string name="turn_picture_desc">For a camera that is mounted upside down; only on the screen</string>
+    <string name="plate">Number plate or own text</string>
+    <string name="plate_desc">Can be written on the picture when you cut a clip</string>
+    <string name="plate_hint">Number plate or text</string>
+    <string name="hide_part">Hide a part of the picture</string>
+    <string name="hide_part_desc">To hide a face or number plate, draw a box on the picture above with your finger. The box stays in place and does not follow a moving car</string>
+    <string name="sec_safety">Driving and safety</string>
+    <string name="speed_alert">Speed warning</string>
+    <string name="speed_alert_desc">While live view is open, shows the speed from the phone\'s GPS and beeps above this limit</string>
+    <string name="too_fast">Over %1$s</string>
+    <string name="break_alert">Break reminder</string>
+    <string name="break_alert_desc">Reminds you after this much driving, while live view is open</string>
+    <string name="take_a_break">Time to take a break</string>
+    <string name="alerts_need_location">This warning needs access to the location. Turn it on under “App permissions”.</string>
+    <string name="sos">Emergency call</string>
+    <string name="sos_contact">Emergency number</string>
+    <string name="sos_contact_desc">The SOS button on the camera screen prepares a call, or a text message with your position</string>
+    <string name="sos_question">Contact %1$s? The phone or messages app opens, and you press call or send yourself.</string>
+    <string name="sos_call">Call</string>
+    <string name="sos_sms">Text my position</string>
+    <string name="sos_message">I need help. My position:</string>
+    <string name="phone_number">Phone number</string>
+    <string name="no_app_for_this">There is no app for this on the phone</string>
+    <string name="sec_privacy">Privacy</string>
+    <string name="app_lock">App lock</string>
+    <string name="app_lock_desc">Opens the app with the fingerprint, face or PIN of the phone</string>
+    <string name="phone_has_no_lock">Set a PIN or fingerprint for the phone itself first</string>
+    <string name="app_is_locked">The app is locked</string>
+    <string name="unlock">Unlock</string>
+    <string name="permissions">App permissions</string>
+    <string name="permissions_desc">Location, nearby devices and more</string>
+    <string name="notifications">Notifications</string>
+    <string name="notifications_desc">Download notifications in the phone\'s settings</string>
+    <string name="theme">Appearance</string>
+    <string name="theme_dark">Dark</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_system">Like the phone</string>
+    <string name="calendar">Calendar</string>
+    <string name="calendar_auto">By the language of the app</string>
+    <string name="calendar_persian">Persian (Shamsi)</string>
+    <string name="calendar_gregorian">Gregorian</string>
+    <string name="speed_unit">Unit of speed and distance</string>
+    <string name="unit_km">Kilometers</string>
+    <string name="unit_miles">Miles</string>
+    <string name="keep_days">Delete automatically after</string>
+    <string name="keep_days_desc">Deletes normal and parking videos this long after their download. Event videos, photos and clips are kept</string>
+    <string name="keep_days_confirm">With this choice %1$d old video(s) (%2$s) will be deleted from the phone now. This cannot be undone.</string>
+    <string name="keep_forever">Never</string>
+    <string name="help">Help</string>
+    <string name="help_desc">Connecting to the camera and common problems</string>
+    <string name="help_text">Camera not found: put the phone on the Wi-Fi of the camera, turn off any VPN, and stay connected if the phone says there is no internet.\n\nNo live picture: choose another stream on the camera screen, or change “RTSP over TCP” in the settings.\n\nRecording quality, sound, G-sensor and parking mode are the work of the camera itself. “Camera settings” only shows what your camera offers.\n\nIf a problem stays, copy the text of “Diagnostics” and send it with a bug report.</string>
+    <string name="check_update">App update</string>
+    <string name="check_update_desc">Opens the page with all versions on GitHub; needs internet</string>
+    <string name="reset_settings">Reset settings</string>
+    <string name="reset_settings_desc">Saved cameras and videos are kept</string>
+    <string name="reset_settings_confirm">All settings of the app will be cleared, including the app lock, the emergency number and the Wi-Fi and IP entered on this page. Saved cameras and videos are kept.</string>
+    <string name="reset_now">Clear settings</string>
+    <string name="msg_phone_hot">The phone is very hot. Keep it out of the sun and close the video.</string>
+    <string name="no_sd_card">No memory card was found in the camera; it is not recording anything.</string>
+    <plurals name="n_days"><item quantity="one">%d day</item><item quantity="other">%d days</item></plurals>
+    <plurals name="n_hours"><item quantity="one">%d hour</item><item quantity="other">%d hours</item></plurals>
 </resources>

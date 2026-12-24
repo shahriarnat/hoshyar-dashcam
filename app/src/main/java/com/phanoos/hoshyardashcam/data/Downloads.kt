@@ -128,6 +128,19 @@ class Downloads(context: Context, private val media: LocalMedia, private val pre
         _items.update { m -> m.filterValues { it.pending } }
     }
 
+    /** Deletes videos that have been on the phone longer than wanted. */
+    fun cleanUpExpired() {
+        val days = prefs.keepDays
+        if (days <= 0) return
+        scope.launch {
+            val n = media.expired(days).count { media.delete(it) }
+            if (n > 0) {
+                forgetDeleted()
+                onCleanedUp?.invoke(n)
+            }
+        }
+    }
+
     /** Deletes the oldest normal videos if the storage limit is exceeded, but nothing that was downloaded just now. */
     private suspend fun cleanUp() {
         val limit = prefs.storageLimitGb * GB

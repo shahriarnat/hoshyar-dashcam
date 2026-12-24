@@ -161,7 +161,7 @@ fun PlayerScreen(vm: AppViewModel, o: Overlay.Player) {
                 NightButton(vm)
                 IconButton(onClick = { fullscreen = false }) { Icon(Icons.Filled.FullscreenExit, null, tint = Color.White) }
             }
-            if (track.isNotEmpty()) SpeedBadge(track, positionMs, Modifier.align(Alignment.TopStart).padding(12.dp))
+            if (track.isNotEmpty()) SpeedBadge(vm, track, positionMs, Modifier.align(Alignment.TopStart).padding(12.dp))
         }
         return
     }
@@ -189,7 +189,7 @@ fun PlayerScreen(vm: AppViewModel, o: Overlay.Player) {
         }
         Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f)) {
             video(Modifier.fillMaxSize())
-            if (track.isNotEmpty()) SpeedBadge(track, positionMs, Modifier.align(Alignment.TopStart).padding(8.dp))
+            if (track.isNotEmpty()) SpeedBadge(vm, track, positionMs, Modifier.align(Alignment.TopStart).padding(8.dp))
             NightButton(vm, Modifier.align(Alignment.TopEnd).padding(8.dp))
         }
         ForceLtr { Column {
@@ -204,7 +204,7 @@ fun PlayerScreen(vm: AppViewModel, o: Overlay.Player) {
             IconButton(onClick = { player.pause(); player.seekTo(player.currentPosition + 33) }) {
                 Icon(Icons.Filled.SkipNext, stringResource(R.string.frame_forward))
             }
-            IconButton(onClick = grabFrame) { Icon(Icons.Filled.PhotoCamera, stringResource(R.string.snapshot), tint = Amber) }
+            IconButton(onClick = grabFrame) { Icon(Icons.Filled.PhotoCamera, stringResource(R.string.snapshot), tint = MaterialTheme.colorScheme.primary) }
             if (track.isNotEmpty()) {
                 IconButton(onClick = { showMap = !showMap }) { Icon(Icons.Filled.Map, stringResource(R.string.map)) }
                 IconButton(onClick = {
@@ -243,12 +243,12 @@ internal suspend fun shareGpx(context: android.content.Context, fileName: String
 }
 
 @Composable
-internal fun SpeedBadge(track: List<GpsPoint>, positionMs: Long, modifier: Modifier) {
+internal fun SpeedBadge(vm: AppViewModel, track: List<GpsPoint>, positionMs: Long, modifier: Modifier) {
     val p = pointAt(track, positionMs)
     Column(
         modifier.background(Color.Black.copy(alpha = .55f), androidx.compose.foundation.shape.RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 4.dp),
     ) {
-        Text(ltr(String.format(Locale.getDefault(), "%.0f km/h", p.speed)), color = Color.White, fontWeight = FontWeight.Bold)
+        Text(ltr(fmtSpeed(p.speed.toDouble())), color = if (vm.prefs.speedLimit in 1 until p.speed.toInt()) Color(0xFFFF8A80) else Color.White, fontWeight = FontWeight.Bold)
         Text(ltr(String.format(Locale.US, "%.5f, %.5f", p.lat, p.lon)), color = Color.White.copy(alpha = .75f), style = MaterialTheme.typography.labelSmall)
     }
 }
@@ -258,7 +258,7 @@ internal fun SpeedBadge(track: List<GpsPoint>, positionMs: Long, modifier: Modif
 internal fun TrackMap(vm: AppViewModel, track: List<GpsPoint>, positionMs: Long, modifier: Modifier) {
     val label = remember(track) {
         val t = Trip(track, 0)
-        String.format(Locale.getDefault(), "%.2f km · max %.0f km/h", t.meters / 1000, t.topSpeed)
+        fmtDistance(t.meters, 2) + " · max " + fmtSpeed(t.topSpeed.toDouble())
     }
     RouteMap(vm, remember(track) { listOf(track) }, label, positionMs, modifier)
 }

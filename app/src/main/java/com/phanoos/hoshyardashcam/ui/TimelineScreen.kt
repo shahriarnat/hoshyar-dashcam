@@ -83,7 +83,6 @@ import com.phanoos.hoshyardashcam.gps.GpsPoint
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
-import java.text.DateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
@@ -310,7 +309,7 @@ fun TimelineScreen(vm: AppViewModel, o: Overlay.Timeline) {
                     modifier = Modifier.background(Color.Black.copy(alpha = .55f), RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 2.dp),
                 )
             }
-            if (track.isNotEmpty()) SpeedBadge(track, positionMs, Modifier.align(Alignment.TopStart).padding(8.dp))
+            if (track.isNotEmpty()) SpeedBadge(vm, track, positionMs, Modifier.align(Alignment.TopStart).padding(8.dp))
             Row(Modifier.align(Alignment.TopEnd).padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 NightButton(vm)
                 if (fullscreen) IconButton(onClick = { fullscreen = false }) { Icon(Icons.Filled.FullscreenExit, null, tint = Color.White) }
@@ -425,7 +424,7 @@ private fun Legend() {
     }
 }
 
-private fun dayLabel(day: Long): String = DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(day))
+private fun dayLabel(day: Long): String = fmtDay(day)
 
 private fun clockLabel(t: Long): String {
     val c = Calendar.getInstance().apply { timeInMillis = t }

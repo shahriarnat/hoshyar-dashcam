@@ -44,7 +44,7 @@ data class CamSetting(
     val current: String?,
 )
 
-data class SdInfo(val totalBytes: Long?, val freeBytes: Long?, val status: String? = null)
+data class SdInfo(val totalBytes: Long?, val freeBytes: Long?, val status: String? = null, val noCard: Boolean = totalBytes == 0L)
 
 enum class Feature { RECORD, PHOTO, SETTINGS, TIME_SYNC, FORMAT, DELETE, THUMBNAILS, SD_INFO }
 

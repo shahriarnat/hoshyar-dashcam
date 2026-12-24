@@ -23,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
@@ -37,13 +38,17 @@ import androidx.media3.exoplayer.rtsp.RtspMediaSource
 import com.phanoos.hoshyardashcam.cam.LiveSource
 import com.phanoos.hoshyardashcam.cam.LiveType
 import com.phanoos.hoshyardashcam.net.Net
+import com.phanoos.hoshyardashcam.net.RtspSockets
 import com.phanoos.hoshyardashcam.net.withUserInfo
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import okhttp3.Request
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
+
+private const val NO_PICTURE_MS = 12_000L
 
 /** Gives the screen access to the current live frame for snapshots. */
 class FrameGrabber {
@@ -74,11 +79,13 @@ fun LiveStreamView(
     login: Pair<String, String>? = null,
     /** See [NightVision]. */
     night: Int = 0,
+    /** Gets the camera's description of an RTSP stream, for Diagnostics. Called on another thread. */
+    onSdp: (String) -> Unit = {},
 ) {
     Box(modifier.background(Color.Black), contentAlignment = Alignment.Center) {
         when (source.type) {
             LiveType.MJPEG -> MjpegView(source.url, epoch, grabber, onState, night)
-            else -> ExoLiveView(source, epoch, forceTcp, lowLatency, muted, grabber, onState, login, night)
+            else -> ExoLiveView(source, epoch, forceTcp, lowLatency, muted, grabber, onState, login, night, onSdp)
         }
     }
 }
@@ -95,6 +102,7 @@ private fun ExoLiveView(
     onState: (LiveState) -> Unit,
     login: Pair<String, String>?,
     night: Int,
+    onSdp: (String) -> Unit,
 ) {
     val context = LocalContext.current
     val stateCb by rememberUpdatedState(onState)
@@ -114,6 +122,7 @@ private fun ExoLiveView(
                     RtspMediaSource.Factory()
                         .setForceUseRtpTcp(forceTcp)
                         .setTimeoutMs(6000)
+                        .setSocketFactory(RtspSockets(onSdp))
                         .createMediaSource(item),
                 )
             } else {
@@ -124,6 +133,13 @@ private fun ExoLiveView(
         }
     }
     LaunchedEffect(player, muted) { player.volume = if (muted) 0f else 1f }
+    LaunchedEffect(player) {
+        // A camera that hangs up in the middle of the greeting is no error for the player: it would wait forever.
+        delay(NO_PICTURE_MS)
+        if (player.playbackState == Player.STATE_BUFFERING && player.videoSize == VideoSize.UNKNOWN) {
+            stateCb(LiveState.Error("no picture after ${NO_PICTURE_MS / 1000} s"))
+        }
+    }
 
     DisposableEffect(player) {
         stateCb(LiveState.Loading)
@@ -168,7 +184,7 @@ private fun MjpegView(url: String, epoch: Int, grabber: FrameGrabber, onState: (
     val level by rememberUpdatedState(night)
     LaunchedEffect(url, epoch) {
         stateCb(LiveState.Loading)
-        grabber.grab = { frame?.copy(Bitmap.Config.ARGB_8888, false)?.let { NightVision.brighten(it, level) } }
+        grabber.grab = { frame?.copy(Bitmap.Config.ARGB_8888, false)?.let { NightVision.brighten(NightVision.turn(it), level) } }
         try {
             withContext(Dispatchers.IO) {
                 val req = Request.Builder().url(url).build()
@@ -195,7 +211,7 @@ private fun MjpegView(url: String, epoch: Int, grabber: FrameGrabber, onState: (
         }
     }
     frame?.let {
-        Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit, colorFilter = remember(night) { NightVision.colorFilter(night) })
+        Image(it.asImageBitmap(), null, Modifier.fillMaxSize().graphicsLayer { scaleX = if (Look.mirror != Look.turned) -1f else 1f; scaleY = if (Look.turned) -1f else 1f }, contentScale = ContentScale.Fit, colorFilter = remember(night) { NightVision.colorFilter(night) })
     }
 }
 

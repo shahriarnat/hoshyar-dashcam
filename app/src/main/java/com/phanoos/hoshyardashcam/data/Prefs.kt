@@ -74,6 +74,65 @@ class Prefs(context: Context) {
         get() = int("storageLimitGb", 0)
         set(v) = setInt("storageLimitGb", v)
 
+    /** Normal videos older than this many days are deleted from the phone. 0 = never. */
+    var keepDays: Int
+        get() = int("keepDays", 0)
+        set(v) = setInt("keepDays", v)
+
+    /** dark | light | system */
+    var theme: String
+        get() = str("theme", "dark")
+        set(v) = setStr("theme", v)
+
+    /** auto (by the language) | persian | gregorian */
+    var calendar: String
+        get() = str("calendar", "auto")
+        set(v) = setStr("calendar", v)
+
+    var miles: Boolean
+        get() = bool("miles", false)
+        set(v) = setBool("miles", v)
+
+    var mirrorPicture: Boolean
+        get() = bool("mirrorPicture", false)
+        set(v) = setBool("mirrorPicture", v)
+
+    var turnPicture: Boolean
+        get() = bool("turnPicture", false)
+        set(v) = setBool("turnPicture", v)
+
+    /** Ask for the fingerprint, face or PIN of the phone before showing anything. */
+    var appLock: Boolean
+        get() = bool("appLock", false)
+        set(v) = setBool("appLock", v)
+
+    /** km/h; 0 = no warning. */
+    var speedLimit: Int
+        get() = int("speedLimit", 0)
+        set(v) = setInt("speedLimit", v)
+
+    /** Remind of a break after this many hours of driving; 0 = never. */
+    var breakHours: Int
+        get() = int("breakHours", 0)
+        set(v) = setInt("breakHours", v)
+
+    /** Whom to call or write in an emergency. */
+    var sosNumber: String
+        get() = str("sosNumber", "")
+        set(v) = setStr("sosNumber", v.trim())
+
+    /** Number plate or other text for the pictures of a clip. */
+    var plate: String
+        get() = str("plate", "")
+        set(v) = setStr("plate", v.trim())
+
+    /** Back to the settings of a new installation. Saved cameras and videos are kept elsewhere. */
+    fun reset() {
+        val asked = notificationsAsked
+        sp.edit { clear() }
+        notificationsAsked = asked
+    }
+
     /** The notification permission was asked for once; a second time only from the phone's settings. */
     var notificationsAsked: Boolean
         get() = bool("notificationsAsked", false)

@@ -148,10 +148,14 @@ fun SettingsScreen(vm: AppViewModel) {
                 supportingContent = { Text(nightLabel(night) + "\n" + stringResource(R.string.night_vision_desc)) },
                 modifier = Modifier.clickable { showNight = true },
             )
+            PictureSettings(vm)
             SwitchRow(stringResource(R.string.auto_time), stringResource(R.string.auto_time_desc), autoTime) { autoTime = it; p.autoSyncTime = it }
             SwitchRow(stringResource(R.string.auto_dl_events), stringResource(R.string.auto_dl_events_desc), autoDl) { autoDl = it; p.autoDownloadEvents = it }
             SwitchRow(stringResource(R.string.save_gallery_auto), stringResource(R.string.save_gallery_auto_desc), toGallery) { toGallery = it; p.saveToGallery = it }
             SwitchRow(stringResource(R.string.keep_screen_on), null, keepOn) { keepOn = it; p.keepScreenOn = it }
+
+            SafetySettings(vm)
+            PrivacySettings(vm)
 
             SectionTitle(stringResource(R.string.sec_app))
             NavRow(Icons.Filled.Map, stringResource(R.string.offline_maps), stringResource(R.string.offline_maps_desc)) { vm.open(Overlay.OfflineMaps) }
@@ -160,6 +164,7 @@ fun SettingsScreen(vm: AppViewModel) {
                 supportingContent = { Text(currentLanguageLabel()) },
                 modifier = Modifier.clickable { showLang = true },
             )
+            LookSettings(vm)
             ListItem(
                 headlineContent = { Text(stringResource(R.string.storage)) },
                 supportingContent = { Text(ltr(vm.media.root.absolutePath) + " · " + fmtSize(remember(localFiles) { vm.media.usedBytes() })) },
@@ -169,6 +174,8 @@ fun SettingsScreen(vm: AppViewModel) {
                 supportingContent = { Text(limitLabel(limit) + "\n" + stringResource(R.string.storage_limit_desc)) },
                 modifier = Modifier.clickable { showLimit = true },
             )
+            KeepDaysSetting(vm)
+            HelpSettings(vm)
             NavRow(Icons.Filled.Info, stringResource(R.string.about), "v${BuildConfig.VERSION_NAME}") { vm.open(Overlay.About) }
             Spacer(Modifier.height(32.dp))
         }
@@ -359,7 +366,7 @@ fun CamSettingsScreen(vm: AppViewModel) {
             items(settings, key = { it.key }) { s ->
                 ListItem(
                     headlineContent = { Text(settingTitle(s.title)) },
-                    supportingContent = { Text(s.options.firstOrNull { it.value == s.current }?.label ?: s.current ?: "—") },
+                    supportingContent = { Text(optionLabel(s.options.firstOrNull { it.value == s.current }?.label ?: s.current ?: "—")) },
                     modifier = Modifier.clickable { editing = s },
                 )
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -369,7 +376,7 @@ fun CamSettingsScreen(vm: AppViewModel) {
     }
 
     editing?.let { s ->
-        ChoiceDialog(settingTitle(s.title), s.options.map { it.value to it.label }, s.current, onDismiss = { editing = null }) { v ->
+        ChoiceDialog(settingTitle(s.title), s.options.map { it.value to optionLabel(it.label) }, s.current, onDismiss = { editing = null }) { v ->
             vm.applySetting(s.key, v)
         }
     }
@@ -381,6 +388,13 @@ fun CamSettingsScreen(vm: AppViewModel) {
         stringResource(R.string.format_sd), stringResource(R.string.format_warn2), stringResource(R.string.format_now),
         onConfirm = { formatStep = 0; vm.formatSd() }, onDismiss = { formatStep = 0 },
     )
+}
+
+@Composable
+private fun optionLabel(label: String): String = when (label.trim().lowercase()) {
+    "on" -> stringResource(R.string.on)
+    "off" -> stringResource(R.string.off)
+    else -> label
 }
 
 /** Protocols report well-known setting names in English; show them in the UI language. */
@@ -403,6 +417,18 @@ private fun settingTitle(title: String): String {
         "Time-lapse" -> R.string.set_timelapse
         "Screen saver" -> R.string.set_screensaver
         "Language" -> R.string.language
+        "Video format" -> R.string.set_format
+        "Mirror picture" -> R.string.mirror_picture
+        "Turn picture over" -> R.string.turn_picture
+        "Speed stamp" -> R.string.set_speedstamp
+        "Position stamp" -> R.string.set_gpsstamp
+        "Button sounds" -> R.string.set_keytone
+        "Start-up sound" -> R.string.set_bootsound
+        "Voice control" -> R.string.set_voice
+        "Time-lapse duration" -> R.string.set_timelapse_time
+        "Time-lapse interval" -> R.string.set_timelapse_interval
+        "Driver assistance" -> R.string.set_adas
+        "Speed unit" -> R.string.speed_unit
         else -> null
     }
     return if (id != null) stringResource(id) else title
@@ -496,7 +522,7 @@ fun DebugScreen(vm: AppViewModel) {
 // ---------------- About ----------------
 
 private const val GITHUB_USER = "shahriarnat"
-private const val GITHUB_REPO = "shahriarnat/hoshyar-dashcam"
+internal const val GITHUB_REPO = "shahriarnat/hoshyar-dashcam"
 
 @Composable
 fun AboutScreen(vm: AppViewModel) {
