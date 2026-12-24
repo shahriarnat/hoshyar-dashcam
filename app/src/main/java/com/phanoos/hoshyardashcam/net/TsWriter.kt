@@ -3,10 +3,10 @@ package com.phanoos.hoshyardashcam.net
 import java.io.OutputStream
 
 /**
- * Packs H.264 pictures into an MPEG transport stream, the simplest container the player can read
+ * Packs H.264 (or H.265, if [hevc]) pictures into an MPEG transport stream, the simplest container the player can read
  * without knowing the end. One video track, no sound.
  */
-internal class TsWriter(private val out: OutputStream) {
+internal class TsWriter(private val out: OutputStream, private val hevc: Boolean = false) {
     private val counters = HashMap<Int, Int>()
 
     /** [frame]: one picture with its 00 00 00 01 start codes. [timeUs]: when it is shown. */
@@ -14,7 +14,7 @@ internal class TsWriter(private val out: OutputStream) {
         // The tables are repeated before every key frame, so that the player can start there.
         if (isKey || counters.isEmpty()) {
             section(PAT_PID, PAT)
-            section(PMT_PID, PMT)
+            section(PMT_PID, if (hevc) PMT_HEVC else PMT)
         }
         val pts = timeUs * 9 / 100 and 0x1FFFFFFFFL
         val header = byteArrayOf(
@@ -27,7 +27,7 @@ internal class TsWriter(private val out: OutputStream) {
             (1 or (pts shl 1 and 0xFE).toInt()).toByte(),
         )
         // The player needs the mark "a new picture starts here"; most cameras leave it out.
-        val mark = if (nalTypes(frame, 1).firstOrNull() == 9) ByteArray(0) else byteArrayOf(0, 0, 0, 1, 9, 0xF0.toByte())
+        val mark = if (hevc || nalTypes(frame, 1).firstOrNull() == 9) ByteArray(0) else byteArrayOf(0, 0, 0, 1, 9, 0xF0.toByte())
         val data = header + mark + frame
         var pos = 0
         while (pos < data.size) {
@@ -84,6 +84,7 @@ internal class TsWriter(private val out: OutputStream) {
             0x02, 0xB0, 18, 0, 1, 0xC1, 0, 0, 0xE0 or (VIDEO_PID shr 8), VIDEO_PID and 0xFF, 0xF0, 0,
             0x1B, 0xE0 or (VIDEO_PID shr 8), VIDEO_PID and 0xFF, 0xF0, 0, // 0x1B = H.264
         )
+        private val PMT_HEVC = PMT.copyOf().also { it[12] = 0x24 }
 
         internal fun crc32(data: ByteArray): Int {
             var crc = -1
@@ -94,13 +95,13 @@ internal class TsWriter(private val out: OutputStream) {
             return crc
         }
 
-        /** Types of the pieces in an H.264 picture: 5 = key frame, 7 = stream description. */
-        fun nalTypes(frame: ByteArray, max: Int = Int.MAX_VALUE): List<Int> {
+        /** Types of the pieces in a picture. H.264: 5 = key frame, 7 = stream description. */
+        fun nalTypes(frame: ByteArray, max: Int = Int.MAX_VALUE, hevc: Boolean = false): List<Int> {
             val out = ArrayList<Int>()
             var i = 0
             while (i + 3 < frame.size && out.size < max) {
                 if (frame[i] == 0.toByte() && frame[i + 1] == 0.toByte() && frame[i + 2] == 1.toByte()) {
-                    out += frame[i + 3].toInt() and 0x1F
+                    out += if (hevc) frame[i + 3].toInt() shr 1 and 0x3F else frame[i + 3].toInt() and 0x1F
                     i += 3
                 } else i++
             }

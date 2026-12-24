@@ -237,6 +237,7 @@ private fun ConnectedLive(vm: AppViewModel, conn: Conn.Connected, fullscreen: Bo
                     login = vm.camLogin?.takeIf { vm.cam?.host?.let(::hostOnly) == hostOnly(src.url) },
                     night = night,
                     onSdp = { vm.addLog("Stream description:\n" + it.trim()) },
+                    onNote = vm::addLog,
                 )
             }
             when (val st = liveState) {

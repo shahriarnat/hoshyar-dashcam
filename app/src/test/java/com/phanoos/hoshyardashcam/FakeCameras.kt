@@ -571,8 +571,23 @@ internal fun h264Of(mp4: ByteArray): List<ByteArray> {
     return emptyList()
 }
 
-/** HiSilicon: CGI on port 80 and live pictures over RTSP, whose description has an empty name ("s=") as seen on a GK7201. */
-internal class FakeHisi(ip: String, files: List<FakeFile>, private val pictures: List<ByteArray>) : FakeCamera(ip, files) {
+/** Pictures of a raw H.265 stream; every one is a single piece, with the descriptions before it. */
+internal fun hevcOf(raw: ByteArray): List<ByteArray> {
+    val starts = (0..raw.size - 5).filter { i -> raw[i].toInt() == 0 && raw[i + 1].toInt() == 0 && raw[i + 2].toInt() == 0 && raw[i + 3].toInt() == 1 }
+    val out = ArrayList<ByteArray>()
+    val picture = ByteArrayOutputStream()
+    starts.forEachIndexed { n, s ->
+        picture.write(raw.copyOfRange(s, starts.getOrNull(n + 1) ?: raw.size))
+        if (raw[s + 4].toInt() shr 1 and 0x3F < 32) { out += picture.toByteArray(); picture.reset() }
+    }
+    return out
+}
+
+/**
+ * HiSilicon: CGI on port 80 and live pictures over RTSP. The description is word for word that of a real GK7201: an empty
+ * name ("s="), H.264 with the parameters of H.265, and without those a decoder needs (unless it is [complete]).
+ */
+internal class FakeHisi(ip: String, files: List<FakeFile>, private val pictures: List<ByteArray>, private val hevc: Boolean = false, private val onlyUdp: Boolean = false, private val complete: Boolean = false) : FakeCamera(ip, files) {
     /** Type to its possible values; without any, the camera refuses to list them. */
     private val choices = mapOf(
         "MEDIAMODE" to "2304X1296P25,1920X1080P30", "Rec_Split_Time" to "1MIN,2MIN,3MIN", "WDR" to "", "OSD" to "0,1",
@@ -617,6 +632,7 @@ internal class FakeHisi(ip: String, files: List<FakeFile>, private val pictures:
 
     private fun rtsp(c: Socket) {
         val out = c.getOutputStream()
+        var udpPort = 0
         while (true) {
             val lines = generateSequence { readLine(c) }.takeWhile { it.isNotEmpty() }.toList()
             if (lines.isEmpty()) return
@@ -626,26 +642,44 @@ internal class FakeHisi(ip: String, files: List<FakeFile>, private val pictures:
             val more = when (lines.first().substringBefore(' ')) {
                 "OPTIONS" -> "Public: OPTIONS, DESCRIBE, SETUP, PLAY, TEARDOWN\r\n"
                 "DESCRIBE" -> {
-                    val sets = units(pictures.first()).take(2).joinToString(",") { java.util.Base64.getEncoder().encodeToString(it) }
-                    body = "v=0\r\no=- 1 1 IN IP4 0.0.0.0\r\ns=\r\nc=IN IP4 0.0.0.0\r\nt=0 0\r\nm=video 0 RTP/AVP 96\r\na=control:trackID=0\r\n" +
-                        "a=rtpmap:96 H264/90000\r\na=fmtp:96 packetization-mode=1;sprop-parameter-sets=$sets\r\n"
+                    body = "v=0\r\no=StreamingServer 3433055887 1798159859850533 IN IP4 192.168.0.1\r\ns=\r\ne=NONE\r\nc=IN IP4 192.168.0.1\r\nt=0 0\r\n" +
+                        "m=video 0 RTP/AVP 96\r\nb=AS:70\r\na=control:trackID=1\r\na=rtpmap:96 H264/90000\r\n" +
+                        "a=fmtp:96 profile-space=0;profile-id=1;tier-flag=0;level-id=60;interop-constraints=B00000000000\r\n" +
+                        "m=application 0 RTP/AVP 120\r\na=control:metadata\r\na=rtpmap:120 vnd.onvif.metadata/90000\r\n"
+                    if (complete) {
+                        val sets = units(pictures.first()).take(2).joinToString(",") { java.util.Base64.getEncoder().encodeToString(it) }
+                        body = body.replace(Regex("profile-space=[^\r]*"), "packetization-mode=1;sprop-parameter-sets=$sets")
+                    }
                     "Content-Type: application/sdp\r\nContent-Length: ${body.length}\r\n"
                 }
-                "SETUP" -> "Transport: RTP/AVP/TCP;unicast;interleaved=0-1\r\nSession: 1234\r\n"
+                "SETUP" -> {
+                    val wanted = lines.first { it.startsWith("Transport", true) }
+                    udpPort = Regex("client_port=(\\d+)").find(wanted)?.groupValues?.get(1)?.toInt() ?: 0
+                    if (onlyUdp && udpPort == 0) {
+                        synchronized(out) { out.write("RTSP/1.0 461 Unsupported Transport\r\n$seq\r\n\r\n".toByteArray()) }
+                        continue
+                    }
+                    (if (udpPort > 0) "Transport: RTP/AVP;unicast;client_port=$udpPort-${udpPort + 1};server_port=6000-6001" else "Transport: RTP/AVP/TCP;unicast;interleaved=0-1") + "\r\nSession: 1234;timeout=60\r\n"
+                }
                 else -> "Session: 1234\r\n"
             }
             synchronized(out) { out.write("RTSP/1.0 200 OK\r\n$seq\r\n$more\r\n$body".toByteArray()) }
-            if (lines.first().startsWith("PLAY")) thread(isDaemon = true) { runCatching { play(out) } }
+            if (lines.first().startsWith("PLAY")) thread(isDaemon = true) { runCatching { play(c, out, udpPort) } }
         }
     }
 
-    private fun play(out: OutputStream) {
+    private fun play(c: Socket, out: OutputStream, udpPort: Int) {
+        val udp = if (udpPort > 0) java.net.DatagramSocket() else null
         var seq = 0
         var n = 0
-        while (true) {
+        while (!c.isClosed) {
             val units = units(pictures[n % pictures.size])
             for ((i, u) in units.withIndex()) {
-                val parts = if (u.size <= 1400) listOf(u) else (1 until u.size step 1400).map { from ->
+                val parts = if (u.size <= 1400) listOf(u) else if (hevc) (2 until u.size step 1400).map { from ->
+                    val to = minOf(from + 1400, u.size)
+                    val mark = (if (from == 2) 0x80 else 0) or (if (to == u.size) 0x40 else 0) or (u[0].toInt() shr 1 and 0x3F)
+                    byteArrayOf((u[0].toInt() and 0x81 or (49 shl 1)).toByte(), u[1], mark.toByte()) + u.copyOfRange(from, to)
+                } else (1 until u.size step 1400).map { from ->
                     val to = minOf(from + 1400, u.size)
                     val mark = (if (from == 1) 0x80 else 0) or (if (to == u.size) 0x40 else 0) or (u[0].toInt() and 0x1F)
                     byteArrayOf(((u[0].toInt() and 0x60) or 28).toByte(), mark.toByte()) + u.copyOfRange(from, to)
@@ -654,7 +688,8 @@ internal class FakeHisi(ip: String, files: List<FakeFile>, private val pictures:
                     val last = i == units.lastIndex && k == parts.lastIndex
                     val head = ByteBuffer.allocate(16).put('$'.code.toByte()).put(0).putShort((12 + p.size).toShort())
                         .put(0x80.toByte()).put((96 or (if (last) 0x80 else 0)).toByte()).putShort(seq++.toShort()).putInt(n * 6000).putInt(7)
-                    synchronized(out) { out.write(head.array() + p) }
+                    if (udp != null) (head.array().drop(4).toByteArray() + p).let { udp.send(java.net.DatagramPacket(it, it.size, c.inetAddress, udpPort)) }
+                    else synchronized(out) { out.write(head.array() + p) }
                 }
             }
             n++
@@ -679,6 +714,8 @@ fun main(args: Array<String>) {
         "jieli-jpeg" -> FakeJieli(ip, files, mapOf(2 to extra!!.listFiles()!!.sorted().map { it.readBytes() }))
         "allwinner" -> FakeAllwinner(ip, files, extra?.readBytes())
         "hisi" -> FakeHisi(ip, files, h264Of(files.first { it.name.endsWith("mp4") }.content))
+        "hisi-complete" -> FakeHisi(ip, files, h264Of(files.first { it.name.endsWith("mp4") }.content), complete = true)
+        "hisi-hevc" -> FakeHisi(ip, files, hevcOf(extra!!.readBytes()), hevc = true)
         else -> error("unknown kind $kind")
     }
     println("$kind on $ip:${camera.port} with ${files.size} files")

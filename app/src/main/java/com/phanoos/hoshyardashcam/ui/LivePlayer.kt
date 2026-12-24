@@ -47,8 +47,10 @@ import kotlinx.coroutines.withContext
 import okhttp3.Request
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
+import java.util.concurrent.atomic.AtomicBoolean
 
 private const val NO_PICTURE_MS = 12_000L
+private const val DIRECT_PICTURE_MS = 35_000L // tries TCP and UDP
 
 /** Gives the screen access to the current live frame for snapshots. */
 class FrameGrabber {
@@ -81,11 +83,13 @@ fun LiveStreamView(
     night: Int = 0,
     /** Gets the camera's description of an RTSP stream, for Diagnostics. Called on another thread. */
     onSdp: (String) -> Unit = {},
+    /** Gets what else is worth knowing in Diagnostics. Called on another thread. */
+    onNote: (String) -> Unit = {},
 ) {
     Box(modifier.background(Color.Black), contentAlignment = Alignment.Center) {
         when (source.type) {
             LiveType.MJPEG -> MjpegView(source.url, epoch, grabber, onState, night)
-            else -> ExoLiveView(source, epoch, forceTcp, lowLatency, muted, grabber, onState, login, night, onSdp)
+            else -> ExoLiveView(source, epoch, forceTcp, lowLatency, muted, grabber, onState, login, night, onSdp, onNote)
         }
     }
 }
@@ -103,11 +107,15 @@ private fun ExoLiveView(
     login: Pair<String, String>?,
     night: Int,
     onSdp: (String) -> Unit,
+    onNote: (String) -> Unit,
 ) {
     val context = LocalContext.current
     val stateCb by rememberUpdatedState(onState)
     var ratio by remember { mutableFloatStateOf(16f / 9f) }
-    val player = remember(source.url, epoch, forceTcp, lowLatency, login) {
+    // The player does not start with a stream whose description lacks something; then we read it ourselves.
+    var direct by remember(source.url, epoch, forceTcp, lowLatency, login) { mutableStateOf(false) }
+    val described = remember(source.url, epoch, forceTcp, lowLatency, login) { AtomicBoolean() }
+    val player = remember(source.url, epoch, forceTcp, lowLatency, login, direct) {
         val load = if (lowLatency) {
             DefaultLoadControl.Builder()
                 .setBufferDurationsMs(300, 1500, 100, 100)
@@ -115,14 +123,16 @@ private fun ExoLiveView(
                 .build()
         } else DefaultLoadControl()
         ExoPlayer.Builder(context).setLoadControl(load).build().apply {
-            if (source.type == LiveType.RTSP) {
+            if (source.type == LiveType.RTSP && direct) {
+                setMediaSource(directSource(source.url, login, forceTcp, onNote))
+            } else if (source.type == LiveType.RTSP) {
                 // The login only goes into the URI handed to the player: never shown or logged.
                 val item = MediaItem.fromUri(login?.let { withUserInfo(source.url, it.first, it.second) } ?: source.url)
                 setMediaSource(
                     RtspMediaSource.Factory()
                         .setForceUseRtpTcp(forceTcp)
                         .setTimeoutMs(6000)
-                        .setSocketFactory(RtspSockets(onSdp))
+                        .setSocketFactory(RtspSockets { described.set(true); onSdp(it) })
                         .createMediaSource(item),
                 )
             } else {
@@ -133,11 +143,18 @@ private fun ExoLiveView(
         }
     }
     LaunchedEffect(player, muted) { player.volume = if (muted) 0f else 1f }
+    /** Tries the other way to read the stream, once, if the camera has answered at all. */
+    fun fail(message: String) {
+        if (source.type == LiveType.RTSP && !direct && described.get()) {
+            onNote("The player refused the stream: $message")
+            direct = true
+        } else stateCb(LiveState.Error(message))
+    }
     LaunchedEffect(player) {
         // A camera that hangs up in the middle of the greeting is no error for the player: it would wait forever.
-        delay(NO_PICTURE_MS)
+        delay(if (direct) DIRECT_PICTURE_MS else NO_PICTURE_MS)
         if (player.playbackState == Player.STATE_BUFFERING && player.videoSize == VideoSize.UNKNOWN) {
-            stateCb(LiveState.Error("no picture after ${NO_PICTURE_MS / 1000} s"))
+            fail("no picture after ${(if (direct) DIRECT_PICTURE_MS else NO_PICTURE_MS) / 1000} s")
         }
     }
 
@@ -150,7 +167,9 @@ private fun ExoLiveView(
             }
 
             override fun onPlayerError(error: PlaybackException) {
-                stateCb(LiveState.Error(error.errorCodeName + (error.cause?.message?.let { ": $it" } ?: "")))
+                val message = error.errorCodeName + (error.cause?.message?.let { ": $it" } ?: "")
+                // A stream that broke off is started anew by the screen, not read another way.
+                if (player.videoSize == VideoSize.UNKNOWN) fail(message) else stateCb(LiveState.Error(message))
             }
 
             override fun onVideoSizeChanged(v: VideoSize) {
