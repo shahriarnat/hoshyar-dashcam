@@ -42,7 +42,7 @@
     <string name="open_wifi_settings">Open phone Wi-Fi settings</string>
     <string name="wifi_ssid">Wi-Fi name (SSID)</string>
     <string name="wifi_password">Wi-Fi password</string>
-    <string name="connect_steps">1. Turn on the camera Wi-Fi.\n2. Connect the phone to it (if Android says \"no internet\", choose to stay connected).\n3. Tap \"Connect to camera\" – the camera type is detected automatically.\n4. Tap \"Save camera\" to keep it: next time, just tap its name.\n\nSupported: Novatek, Viidure cameras (App API), HiSilicon (HiDvr) and a generic RTSP/HTTP mode.</string>
+    <string name="connect_steps">1. Turn on the camera Wi-Fi.\n2. Connect the phone to it (if Android says \"no internet\", choose to stay connected).\n3. Tap \"Connect to camera\" – the camera type is detected automatically.\n4. Tap \"Save camera\" to keep it: next time, just tap its name.\n\nSupported: Novatek, Viidure cameras (App API), HiSilicon (HiDvr), MStar / SigmaStar, Allwinner, JieLi, GoPlus, iCatch, Ambarella and a generic RTSP/HTTP mode.</string>
 
     <string name="live_failed">Live view could not start</string>
     <string name="stream_source">Live source</string>
@@ -178,7 +178,7 @@
 
     <string name="about_text">Hoshyar Dashcam is a completely free and open-source app to view and manage Wi-Fi dashcams. No ads, no account, no license, and no personal data sent anywhere; the internet is used only for maps.</string>
     <string name="features_title">Features</string>
-    <string name="features_list">• Automatic camera detection (Novatek, Viidure, HiSilicon, generic)\n• One-tap join of the camera Wi-Fi without leaving the app\n• Several cameras: save each one\'s Wi-Fi, IP, protocol and login under a name\n• Low-latency live view, fullscreen and snapshots\n• Remote start/stop recording and photo\n• Browse normal/event/parking/photo files with thumbnails\n• Batch download with resume\n• Automatic download of crash/event videos\n• Play straight from the camera card\n• Player with 0.25× to 8× speed and frame stepping\n• GPS route on a map synced with the video, speed and distance\n• Export route as GPX\n• Day timeline: back-to-back playback, event markers, front/rear\n• Offline maps (Iran and neighbors) that work on the camera Wi-Fi\n• Camera settings, clock sync and card format\n• Gallery with share and save to phone gallery\n• Open dashcam videos from a file manager\n• Diagnostics for unknown cameras\n• Persian and English interface</string>
+    <string name="features_list">• Automatic camera detection (Novatek, Viidure, HiSilicon, MStar, Allwinner, JieLi, GoPlus, iCatch, Ambarella, generic)\n• One-tap join of the camera Wi-Fi without leaving the app\n• Connects by itself when the phone joins the Wi-Fi of a saved camera\n• Several cameras: save each one\'s Wi-Fi, IP, protocol and login under a name\n• Low-latency live view, fullscreen and snapshots\n• Remote start/stop recording and photo\n• Browse normal/event/parking/photo files with thumbnails\n• Batch download with resume\n• Automatic download of crash/event videos\n• Play straight from the camera card\n• Player with 0.25× to 8× speed and frame stepping\n• GPS route on a map synced with the video, speed and distance\n• Export route as GPX\n• Night vision: brightens dark pictures in live view and playback\n• Cut out and share a part of a video, with date, speed and position on the picture if wanted\n• Trip report for each day: distance, driving time, average and top speed, route on the map\n• Storage limit on the phone: the oldest normal videos make room, event videos are never deleted\n• Day timeline: back-to-back playback, event markers, front/rear\n• Offline maps (Iran and neighbors) that work on the camera Wi-Fi\n• Camera settings, clock sync and card format\n• Gallery with share and save to phone gallery\n• Open dashcam videos from a file manager\n• Diagnostics for unknown cameras\n• Persian and English interface</string>
     <string name="licenses_text">All libraries are free and open source: AndroidX and Jetpack Compose, Media3 ExoPlayer, OkHttp, Coil (Apache 2.0) and osmdroid with OpenStreetMap maps (© OpenStreetMap contributors, ODbL); Mapsforge and osmdroid-mapsforge (LGPLv3).</string>
     <!-- Offline maps -->
     <string name="map_offline">Offline map</string>
@@ -264,4 +264,46 @@
     <string name="no_saved_cameras">No saved cameras yet. Add one, or connect and tap “Save camera”.</string>
     <string name="connect_auto">Find camera automatically</string>
     <string name="last_found">Last connected: %1$s</string>
+    <!-- Night vision -->
+    <string name="night_vision">Night vision</string>
+    <string name="night_vision_desc">Shows dark pictures brighter in live view and playback; the video itself is not changed</string>
+    <string name="off">Off</string>
+    <string name="night_low">Low</string>
+    <string name="night_medium">Medium</string>
+    <string name="night_high">High</string>
+    <!-- Automatic connection -->
+    <string name="auto_connect">Connect automatically</string>
+    <string name="auto_connect_desc">Connects without a tap when the app is open and the phone joins the Wi-Fi of a saved camera. Location must be on, or Android hides the Wi-Fi name</string>
+    <!-- Storage limit -->
+    <string name="storage_limit">Storage limit on the phone</string>
+    <string name="storage_limit_desc">When it is reached, the oldest normal and parking videos are deleted. Event videos, photos and clips are never deleted automatically</string>
+    <string name="storage_limit_confirm">To get below this limit, %1$d old video(s) (%2$s) will be deleted from the phone now. This cannot be undone.</string>
+    <string name="no_limit">No limit</string>
+    <string name="n_gigabytes">%1$d GB</string>
+    <string name="msg_cleaned_up">%1$d old video(s) deleted from the phone to make room</string>
+    <!-- Clips -->
+    <string name="trim">Cut a clip</string>
+    <string name="clips">Clips</string>
+    <string name="start_here">Start here</string>
+    <string name="end_here">End here</string>
+    <string name="write_on_picture">Write on the picture</string>
+    <string name="write_time">Date and time</string>
+    <string name="write_speed">Speed</string>
+    <string name="write_position">Position (GPS coordinates)</string>
+    <string name="write_nothing_known">The recording time and GPS of this video are not known, so there is nothing to write on the picture.</string>
+    <string name="clip_lossless">Without text the clip is cut quickly and without loss, but may start up to a few seconds earlier.</string>
+    <string name="clip_reencoded">With text the video is encoded again: it takes a little longer and starts exactly where you want.</string>
+    <string name="clip_working">Making the clip… Please stay on this screen.</string>
+    <string name="msg_clip_saved">Clip saved in the app\'s gallery</string>
+    <string name="msg_clip_no_sound">Clip saved, but the phone could not read the sound of this video</string>
+    <string name="err_clip">The clip could not be made</string>
+    <!-- Trips -->
+    <string name="trips">Trip report</string>
+    <string name="distance">Distance</string>
+    <string name="driving_time">Driving time</string>
+    <string name="average_speed">Average</string>
+    <string name="top_speed">Top speed</string>
+    <string name="reading_gps">Reading the GPS data of this day\'s videos…</string>
+    <string name="no_trips">No route with GPS found in the videos of this day.</string>
+    <string name="trip_n">Trip %1$d</string>
 </resources>

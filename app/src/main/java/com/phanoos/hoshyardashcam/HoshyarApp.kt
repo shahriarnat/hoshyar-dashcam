@@ -12,6 +12,7 @@ import com.phanoos.hoshyardashcam.data.Downloads
 import com.phanoos.hoshyardashcam.data.LocalMedia
 import com.phanoos.hoshyardashcam.data.OfflineMaps
 import com.phanoos.hoshyardashcam.data.Prefs
+import com.phanoos.hoshyardashcam.gps.GpsTracks
 import com.phanoos.hoshyardashcam.net.Net
 import com.phanoos.hoshyardashcam.net.WifiBinder
 import org.osmdroid.config.Configuration
@@ -30,12 +31,15 @@ class HoshyarApp : Application(), SingletonImageLoader.Factory {
         private set
     lateinit var downloadNotifier: DownloadNotifier
         private set
+    lateinit var tracks: GpsTracks
+        private set
 
     override fun onCreate() {
         super.onCreate()
         prefs = Prefs(this)
         profiles = com.phanoos.hoshyardashcam.data.CameraProfiles(this)
         media = LocalMedia(this)
+        tracks = GpsTracks(cacheDir.resolve("gps"))
         wifi = WifiBinder(this)
         downloads = Downloads(this, media, prefs, wifi)
         maps = OfflineMaps(this)

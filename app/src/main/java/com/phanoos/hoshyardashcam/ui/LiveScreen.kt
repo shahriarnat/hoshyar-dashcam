@@ -204,6 +204,7 @@ private fun ConnectedLive(vm: AppViewModel, conn: Conn.Connected, fullscreen: Bo
     val sources by vm.liveSources.collectAsStateWithLifecycle()
     val epoch by vm.liveEpoch.collectAsStateWithLifecycle()
     val recording by vm.recording.collectAsStateWithLifecycle()
+    val night by vm.nightVision.collectAsStateWithLifecycle()
     val grabber = remember { FrameGrabber() }
     var srcIdx by rememberSaveable(sources) { mutableIntStateOf(0) }
     var liveState by remember { mutableStateOf<LiveState>(LiveState.Loading) }
@@ -216,7 +217,7 @@ private fun ConnectedLive(vm: AppViewModel, conn: Conn.Connected, fullscreen: Bo
     LaunchedEffect(liveState) {
         val st = liveState
         if (st is LiveState.Error && srcIdx < sources.lastIndex) {
-            vm.addLog("Live failed (${sources.getOrNull(srcIdx)?.url}): ${st.message}")
+            vm.addLog("Live failed (${sources.getOrNull(srcIdx)?.url?.let(::shortUrl)}): ${st.message}")
             delay(400)
             srcIdx++
         }
@@ -232,6 +233,7 @@ private fun ConnectedLive(vm: AppViewModel, conn: Conn.Connected, fullscreen: Bo
                     grabber = grabber, onState = { liveState = it }, modifier = Modifier.fillMaxSize(),
                     // The camera login only goes to the camera itself, not to a custom stream elsewhere.
                     login = vm.camLogin?.takeIf { vm.cam?.host?.let(::hostOnly) == hostOnly(src.url) },
+                    night = night,
                 )
             }
             when (val st = liveState) {
@@ -244,6 +246,7 @@ private fun ConnectedLive(vm: AppViewModel, conn: Conn.Connected, fullscreen: Bo
                 else -> {}
             }
             if (recording == true) RecBadge(Modifier.align(Alignment.TopStart).padding(10.dp))
+            NightButton(vm, Modifier.align(Alignment.TopEnd).padding(8.dp))
             if (fullscreen) {
                 Row(Modifier.align(Alignment.BottomCenter).padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     ControlButtons(vm, features, recording, grabber, muted, { muted = it }, fullscreen, setFullscreen, compact = true)
@@ -289,7 +292,7 @@ private fun ConnectedLive(vm: AppViewModel, conn: Conn.Connected, fullscreen: Bo
                             onClick = { srcIdx = i; localEpoch++ },
                             label = {
                                 Text(
-                                    (if (s.type == LiveType.MJPEG) "MJPEG " else "") + s.url.substringAfter("://"), maxLines = 1,
+                                    (if (s.type == LiveType.MJPEG) "MJPEG " else "") + shortUrl(s.url), maxLines = 1,
                                     style = androidx.compose.material3.LocalTextStyle.current.copy(textDirection = androidx.compose.ui.text.style.TextDirection.Ltr),
                                 )
                             },
@@ -306,6 +309,9 @@ private fun ConnectedLive(vm: AppViewModel, conn: Conn.Connected, fullscreen: Bo
         }
     }
 }
+
+/** Addresses of the bridge inside the app say nothing but the name of the stream. */
+private fun shortUrl(url: String) = if (url.startsWith("http://127.0.0.1:")) url.substringAfterLast('/') else url.substringAfter("://")
 
 @Composable
 private fun ControlButtons(

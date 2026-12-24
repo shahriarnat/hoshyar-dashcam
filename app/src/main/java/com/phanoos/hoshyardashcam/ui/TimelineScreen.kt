@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ContentCut
 import androidx.compose.material.icons.filled.Forward10
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.FullscreenExit
@@ -78,7 +79,6 @@ import com.phanoos.hoshyardashcam.cam.timeFromFileName
 import com.phanoos.hoshyardashcam.data.DayTimeline
 import com.phanoos.hoshyardashcam.data.LENS_FRONT
 import com.phanoos.hoshyardashcam.data.TimelineClip
-import com.phanoos.hoshyardashcam.gps.GpsExtractor
 import com.phanoos.hoshyardashcam.gps.GpsPoint
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -111,7 +111,7 @@ fun TimelineScreen(vm: AppViewModel, o: Overlay.Timeline) {
     // ---- Clips (all days, all lenses) ----
     val allClips = remember(o.local, localFiles, camFiles) {
         if (o.local) {
-            localFiles.filter { it.isVideo }.map { f ->
+            localFiles.filter { it.isVideo && !it.isClip }.map { f ->
                 TimelineClip(
                     uri = Uri.fromFile(f.file).toString(), name = f.name,
                     start = timeFromFileName(f.name).takeIf { it > 0 } ?: f.time,
@@ -187,7 +187,7 @@ fun TimelineScreen(vm: AppViewModel, o: Overlay.Timeline) {
     var pendingStart by remember { mutableStateOf(startClip?.uri) }
 
     val player = remember {
-        ExoPlayer.Builder(context, androidx.media3.exoplayer.DefaultRenderersFactory(context).setEnableDecoderFallback(true)).build().apply {
+        videoPlayer(context).apply {
             // Camera clips stream over HTTP: snap to key frames so every seek is one cheap request.
             setSeekParameters(if (o.local) SeekParameters.EXACT else SeekParameters.CLOSEST_SYNC)
             playWhenReady = true
@@ -272,8 +272,11 @@ fun TimelineScreen(vm: AppViewModel, o: Overlay.Timeline) {
     var track by remember { mutableStateOf<List<GpsPoint>>(emptyList()) }
     LaunchedEffect(currentClip?.uri) {
         val f = currentClip?.local
-        track = if (f == null) emptyList() else withContext(Dispatchers.IO) { runCatching { GpsExtractor.extract(f) }.getOrDefault(emptyList()) }
+        track = if (f == null) emptyList() else withContext(Dispatchers.IO) { runCatching { vm.tracks.of(f) }.getOrDefault(emptyList()) }
     }
+
+    val night by vm.nightVision.collectAsStateWithLifecycle()
+    LaunchedEffect(playerView, night) { (playerView?.videoSurfaceView as? TextureView)?.let { NightVision.show(it, night) } }
 
     ImmersiveMode(fullscreen)
     // Back leaves fullscreen first instead of closing the timeline.
@@ -308,6 +311,10 @@ fun TimelineScreen(vm: AppViewModel, o: Overlay.Timeline) {
                 )
             }
             if (track.isNotEmpty()) SpeedBadge(track, positionMs, Modifier.align(Alignment.TopStart).padding(8.dp))
+            Row(Modifier.align(Alignment.TopEnd).padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                NightButton(vm)
+                if (fullscreen) IconButton(onClick = { fullscreen = false }) { Icon(Icons.Filled.FullscreenExit, null, tint = Color.White) }
+            }
         }
     }
     val bar: @Composable (Modifier) -> Unit = { m ->
@@ -318,9 +325,6 @@ fun TimelineScreen(vm: AppViewModel, o: Overlay.Timeline) {
         Box(Modifier.fillMaxSize().background(Color.Black)) {
             video(Modifier.fillMaxSize())
             bar(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(84.dp))
-            IconButton(onClick = { fullscreen = false }, modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)) {
-                Icon(Icons.Filled.FullscreenExit, null, tint = Color.White)
-            }
         }
         return
     }
@@ -390,7 +394,10 @@ fun TimelineScreen(vm: AppViewModel, o: Overlay.Timeline) {
                             FilterChip(selected = speed == s, onClick = { speed = s }, label = { Text("${if (s % 1f == 0f) s.toInt() else s}×") })
                         }
                     }
-                    IconButton(onClick = { vm.saveSnapshot((playerView?.videoSurfaceView as? TextureView)?.bitmap) }) {
+                    currentClip?.local?.let { f ->
+                        IconButton(onClick = { vm.open(Overlay.Trim(f, player.currentPosition)) }) { Icon(Icons.Filled.ContentCut, stringResource(R.string.trim)) }
+                    }
+                    IconButton(onClick = { vm.saveSnapshot((playerView?.videoSurfaceView as? TextureView)?.let { NightVision.grab(it, night) }) }) {
                         Icon(Icons.Filled.PhotoCamera, stringResource(R.string.snapshot), tint = Amber)
                     }
                     if (track.isNotEmpty()) IconButton(onClick = { showMap = !showMap }) { Icon(Icons.Filled.Map, stringResource(R.string.map)) }

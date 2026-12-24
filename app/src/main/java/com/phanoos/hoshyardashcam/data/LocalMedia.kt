@@ -8,21 +8,49 @@ import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import androidx.core.content.FileProvider
+import androidx.core.content.edit
+import com.phanoos.hoshyardashcam.cam.CamFile
 import com.phanoos.hoshyardashcam.cam.Category
 import com.phanoos.hoshyardashcam.cam.isMediaName
 import com.phanoos.hoshyardashcam.cam.isPhotoName
 import com.phanoos.hoshyardashcam.cam.isVideoName
+import com.phanoos.hoshyardashcam.cam.lensFromName
+import com.phanoos.hoshyardashcam.cam.timeFromFileName
+import com.phanoos.hoshyardashcam.gps.GpsExtractor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileInputStream
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
-data class LocalFile(val file: File, val category: Category) {
+data class LocalFile(
+    val file: File,
+    val category: Category,
+    /** Cut out of a video with this app, so not a recording of its own (timeline, trips). */
+    val isClip: Boolean = false,
+) {
     val name: String get() = file.name
     val isVideo get() = isVideoName(file.name)
     val isPhoto get() = isPhotoName(file.name)
     val size get() = file.length()
     val time get() = file.lastModified()
+}
+
+/**
+ * True if a file of [actual] bytes can be the one the camera lists with [listed] bytes (0 = unknown).
+ * Some cameras list whole kilobytes only: then a small difference is just rounding.
+ */
+internal fun sameSize(actual: Long, listed: Long): Boolean =
+    listed <= 0 || actual == listed || (listed % 1024 == 0L && kotlin.math.abs(actual - listed) < 64 * 1024)
+
+internal data class StoredVideo(val file: File, val size: Long, val time: Long)
+
+/** Which of the [deletable] videos have to go, oldest first, so that [used] bytes become at most [limit]. */
+internal fun surplusOf(deletable: List<StoredVideo>, used: Long, limit: Long): List<File> {
+    var left = used
+    return deletable.sortedBy { it.time }.takeWhile { v -> (left > limit).also { if (it) left -= v.size } }.map { it.file }
 }
 
 /** Files downloaded from the camera, stored in the app's own media folder (no storage permission needed). */
@@ -39,16 +67,66 @@ class LocalMedia(private val context: Context) {
 
     fun exists(category: Category, name: String, size: Long): Boolean {
         val f = targetFor(category, name)
-        return f.exists() && (size <= 0 || f.length() == size)
+        return f.exists() && sameSize(f.length(), size)
     }
 
     fun snapshotsDir() = dirFor(Category.PHOTO)
 
+    fun clipsDir() = File(root, "clips").apply { mkdirs() }
+
+    fun isClip(file: File) = file.parentFile == clipsDir()
+
+    /** File for a part of a video; [start] is when it was recorded (0 = unknown). */
+    fun newClip(source: File, start: Long): File {
+        val lens = lensFromName(source.name)?.let { "_" + it.first().uppercase() } ?: ""
+        val name = if (start > 0) "CLIP_" + SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date(start)) else "CLIP_" + source.nameWithoutExtension
+        return generateSequence(1) { it + 1 }.map { n -> File(clipsDir(), name + (if (n > 1) "-$n" else "") + lens + ".mp4") }.first { !it.exists() }
+    }
+
     suspend fun list(): List<LocalFile> = withContext(Dispatchers.IO) {
-        Category.entries.flatMap { c ->
-            dirFor(c).listFiles()?.filter { it.isFile && isMediaName(it.name) && !it.name.endsWith(".part") }
-                ?.map { LocalFile(it, c) }.orEmpty()
-        }.sortedByDescending { it.time }
+        fun media(dir: File) = dir.listFiles()?.filter { it.isFile && isMediaName(it.name) && !it.name.endsWith(".part") }.orEmpty()
+        (Category.entries.flatMap { c -> media(dirFor(c)).map { LocalFile(it, c) } } +
+            media(clipsDir()).map { LocalFile(it, Category.NORMAL, isClip = true) }).sortedByDescending { it.time }
+    }
+
+    /** Deletes a file and the GPS file that belongs to it. */
+    fun delete(file: File): Boolean {
+        GpsExtractor.sidecar(file)?.delete()
+        val ok = file.delete()
+        if (ok) keepForever(remove = file)
+        return ok
+    }
+
+    // ---------------- Storage limit ----------------
+
+    private val marks = context.getSharedPreferences("hoshyar_media", Context.MODE_PRIVATE)
+
+    /** Some cameras leave a locked video in the folder of the normal ones: the app has to remember it. */
+    @Synchronized
+    private fun keepForever(add: Collection<File> = emptyList(), remove: File? = null) {
+        val old = marks.getStringSet(LOCKED, null).orEmpty()
+        val new = old + add.map(::markOf) - listOfNotNull(remove?.let(::markOf)).toSet()
+        if (new != old) marks.edit { putStringSet(LOCKED, new) }
+    }
+
+    private fun markOf(f: File) = f.parentFile?.name + "/" + f.name
+
+    fun markLocked(files: List<CamFile>) =
+        keepForever(add = files.filter { it.locked && it.category != Category.EVENT }.map { targetFor(it.category, it.name) }.filter { it.exists() })
+
+    /** Files on the screen right now, set by the app: they are never cleaned up. */
+    @Volatile
+    var isInUse: (File) -> Boolean = { false }
+
+    /** The videos that have to go to get below [limit] bytes; only normal and parking videos, the oldest first. */
+    suspend fun surplus(limit: Long, keep: Set<File> = emptySet()): List<File> = withContext(Dispatchers.IO) {
+        if (limit <= 0) return@withContext emptyList()
+        val locked = marks.getStringSet(LOCKED, null).orEmpty()
+        val old = list().filter {
+            it.isVideo && !it.isClip && (it.category == Category.NORMAL || it.category == Category.PARKING) &&
+                it.file !in keep && markOf(it.file) !in locked && !isInUse(it.file)
+        }.map { StoredVideo(it.file, it.size, timeFromFileName(it.name).takeIf { t -> t > 0 } ?: it.time) }
+        surplusOf(old, usedBytes(), limit)
     }
 
     fun usedBytes(): Long = root.walkTopDown().filter { it.isFile }.sumOf { it.length() }
@@ -101,6 +179,8 @@ class LocalMedia(private val context: Context) {
     }
 
     companion object {
+        private const val LOCKED = "locked"
+
         fun mimeOf(name: String) = when (name.substringAfterLast('.').lowercase()) {
             "mp4", "m4v" -> "video/mp4"
             "mov" -> "video/quicktime"

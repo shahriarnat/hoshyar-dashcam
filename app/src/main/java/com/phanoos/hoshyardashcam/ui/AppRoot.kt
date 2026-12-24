@@ -59,7 +59,7 @@ fun AppRoot(vm: AppViewModel) {
         if (fullscreen && overlays.isEmpty()) fullscreen = false else vm.back()
     }
 
-    KeepScreenOn(vm.prefs.keepScreenOn && (tab == Tab.LIVE || (overlays.lastOrNull() is Overlay.Player || overlays.lastOrNull() is Overlay.Timeline)))
+    KeepScreenOn(vm.prefs.keepScreenOn && (tab == Tab.LIVE || (overlays.lastOrNull() is Overlay.Player || overlays.lastOrNull() is Overlay.Timeline || overlays.lastOrNull() is Overlay.Trim)))
 
     val activeDownloads = dl.values.count { it.status == DlStatus.RUNNING || it.status == DlStatus.QUEUED }
 
@@ -114,6 +114,8 @@ fun AppRoot(vm: AppViewModel) {
                     is Overlay.Timeline -> TimelineScreen(vm, o)
                     Overlay.Profiles -> ProfilesScreen(vm)
                     is Overlay.ProfileEdit -> ProfileEditScreen(vm, o)
+                    is Overlay.Trim -> TrimScreen(vm, o)
+                    Overlay.Trips -> TripsScreen(vm)
                 }
             }
         }

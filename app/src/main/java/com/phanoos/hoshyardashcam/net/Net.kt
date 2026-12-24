@@ -7,7 +7,6 @@ import okhttp3.Credentials
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Route
-import java.io.IOException
 import java.util.concurrent.TimeUnit
 
 /**
@@ -43,12 +42,14 @@ object Net {
             .build()
     }
 
-    /** Short timeouts, used while probing for a camera. */
+    /**
+     * Shorter timeouts, used while probing for a camera. It does repeat a request that failed on a reused
+     * connection: many cameras hang up after each answer without announcing it.
+     */
     val probeClient: OkHttpClient by lazy {
         client.newBuilder()
-            .connectTimeout(2500, TimeUnit.MILLISECONDS)
-            .readTimeout(4, TimeUnit.SECONDS)
-            .retryOnConnectionFailure(false)
+            .connectTimeout(5, TimeUnit.SECONDS)
+            .readTimeout(5, TimeUnit.SECONDS)
             .build()
     }
 
@@ -67,21 +68,17 @@ object Net {
             Response(r.code, r.body?.string().orEmpty())
         }
     }
+}
 
-    /** GET returning the body or throwing if the status is not 2xx. */
-    suspend fun getText(url: String, http: OkHttpClient = client): String {
-        val r = get(url, http)
-        if (r.code !in 200..299) throw IOException("HTTP ${r.code}")
-        return r.body
-    }
+private val SECRET = Regex(
+    """((?:"|<)?\w*(?:key|pwd|passwd|password|passphrase|psk|token|uuid|imei|iccid)\w*(?:"|>)?\s*[:=]?\s*)("[^"]*"?|[^&;,<}\s]+)""",
+    RegexOption.IGNORE_CASE,
+)
 
-    suspend fun getOrNull(url: String, http: OkHttpClient = client): String? =
-        try {
-            val r = get(url, http)
-            if (r.code in 200..299) r.body else null
-        } catch (_: Exception) {
-            null
-        }
+/** The start of an answer on one line, for the log. People send that log to others, so passwords are left out. */
+fun previewForLog(body: String, max: Int = 160): String {
+    val line = SECRET.replace(body.take(1000).replace(Regex("[\\s\\p{Cntrl}]+"), " ").trim(), "$1***")
+    return if (line.length > max) line.take(max) + "…" else line.ifEmpty { "(empty)" }
 }
 
 /** Host part of a camera address such as "192.168.1.254" or "127.0.0.1:8080". */

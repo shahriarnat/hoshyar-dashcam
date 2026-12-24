@@ -17,6 +17,17 @@ data class GpsPoint(
     val bearing: Float = 0f,
 )
 
+/** GPS sample matching the video position (dashcams write one point per second). */
+internal fun pointAt(track: List<GpsPoint>, positionMs: Long): GpsPoint {
+    val start = track.first().timeMs
+    val target = start + positionMs
+    var best = track.first()
+    for (p in track) {
+        if (p.timeMs <= target) best = p else break
+    }
+    return best
+}
+
 /**
  * Reads the GPS track embedded in dashcam videos:
  *  - Novatek MP4/MOV: 'gps ' index atom inside 'moov' pointing to 'free' + "GPS " blocks
@@ -35,7 +46,7 @@ object GpsExtractor {
         return runCatching { novatek(video) }.getOrDefault(emptyList())
     }
 
-    private fun sidecar(video: File): File? {
+    internal fun sidecar(video: File): File? {
         val base = video.nameWithoutExtension
         val dir = video.parentFile ?: return null
         return listOf("NMEA", "nmea", "txt", "TXT", "log", "LOG").map { File(dir, "$base.$it") }.firstOrNull { it.exists() }
@@ -217,16 +228,39 @@ object GpsExtractor {
         return dedupe(out)
     }
 
+    /** The same track as NMEA lines, for a file next to a video; [parseNmea] reads it back. */
+    fun toNmea(pts: List<GpsPoint>): String = buildString {
+        val time = java.text.SimpleDateFormat("HHmmss", java.util.Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }
+        val date = java.text.SimpleDateFormat("ddMMyy", java.util.Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }
+        fun degrees(v: Double, digits: Int): String {
+            val a = kotlin.math.abs(v)
+            val deg = floor(a).toInt()
+            return String.format(java.util.Locale.US, "%0${digits}d%08.5f", deg, (a - deg) * 60)
+        }
+        pts.forEach { p ->
+            val line = "GPRMC,${time.format(p.timeMs)}.00,A,${degrees(p.lat, 2)},${if (p.lat < 0) "S" else "N"}," +
+                "${degrees(p.lon, 3)},${if (p.lon < 0) "W" else "E"}," +
+                String.format(java.util.Locale.US, "%.2f,%.1f", p.speed / 1.852f, p.bearing) + ",${date.format(p.timeMs)},,"
+            append("$").append(line).append(String.format(java.util.Locale.US, "*%02X\r\n", line.fold(0) { c, ch -> c xor ch.code }))
+        }
+    }
+
     /** Simple GPX export so tracks can be opened in any map app. */
-    fun toGpx(name: String, pts: List<GpsPoint>): String = buildString {
+    fun toGpx(name: String, pts: List<GpsPoint>): String = routeToGpx(name, listOf(pts))
+
+    fun routeToGpx(name: String, parts: List<List<GpsPoint>>): String = buildString {
         append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n")
         append("<gpx version=\"1.1\" creator=\"Hoshyar Dashcam\" xmlns=\"http://www.topografix.com/GPX/1/1\">\n<trk><name>")
         append(name.replace("&", "&amp;").replace("<", "&lt;"))
-        append("</name><trkseg>\n")
+        append("</name>\n")
         val fmt = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", java.util.Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }
-        pts.forEach { p ->
-            append("<trkpt lat=\"${p.lat}\" lon=\"${p.lon}\"><time>${fmt.format(p.timeMs)}</time><speed>${p.speed / 3.6f}</speed></trkpt>\n")
+        parts.forEach { pts ->
+            append("<trkseg>\n")
+            pts.forEach { p ->
+                append("<trkpt lat=\"${p.lat}\" lon=\"${p.lon}\"><time>${fmt.format(p.timeMs)}</time><speed>${p.speed / 3.6f}</speed></trkpt>\n")
+            }
+            append("</trkseg>\n")
         }
-        append("</trkseg></trk></gpx>\n")
+        append("</trk></gpx>\n")
     }
 }

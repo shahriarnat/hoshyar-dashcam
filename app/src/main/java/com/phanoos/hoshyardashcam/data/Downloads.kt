@@ -67,6 +67,9 @@ class Downloads(context: Context, private val media: LocalMedia, private val pre
     /** Called with each finished file. */
     var onFinished: ((CamFile, File) -> Unit)? = null
 
+    /** Called when old videos were deleted to stay within the storage limit. */
+    var onCleanedUp: ((count: Int) -> Unit)? = null
+
     init {
         scope.launch {
             for (f in queue) {
@@ -125,6 +128,23 @@ class Downloads(context: Context, private val media: LocalMedia, private val pre
         _items.update { m -> m.filterValues { it.pending } }
     }
 
+    /** Deletes the oldest normal videos if the storage limit is exceeded, but nothing that was downloaded just now. */
+    private suspend fun cleanUp() {
+        val limit = prefs.storageLimitGb * GB
+        if (limit <= 0) return
+        val justNow = _items.value.values.filter { it.batch == batch }.map { media.targetFor(it.file.category, it.file.name) }.toSet()
+        val n = media.surplus(limit, justNow).count { media.delete(it) }
+        if (n > 0) {
+            forgetDeleted()
+            onCleanedUp?.invoke(n)
+        }
+    }
+
+    /** Finished files that are no longer on the phone are not "downloaded" any more. */
+    fun forgetDeleted() {
+        _items.update { m -> m.filterValues { it.status != DlStatus.DONE || media.targetFor(it.file.category, it.file.name).exists() } }
+    }
+
     private fun set(key: String, item: DlItem) = _items.update { it + (key to item.copy(batch = batch)) }
 
     private suspend fun run(f: CamFile) = withContext(Dispatchers.IO) {
@@ -154,7 +174,9 @@ class Downloads(context: Context, private val media: LocalMedia, private val pre
             if (!part.renameTo(target)) throw IOException("rename failed")
             if (f.time > 0) target.setLastModified(f.time)
             set(f.url, DlItem(f, DlStatus.DONE, target.length(), target.length()))
+            media.markLocked(listOf(f))
             if (prefs.saveToGallery) media.exportToGallery(target)
+            runCatching { cleanUp() }
             onFinished?.invoke(f, target)
         } catch (e: Exception) {
             val wasCanceled = synchronized(canceled) { canceled.remove(f.url) } || e is kotlinx.coroutines.CancellationException
@@ -240,13 +262,16 @@ class Downloads(context: Context, private val media: LocalMedia, private val pre
                     }
                 }
             }
-            if (total > 0 && done < total) throw IOException("incomplete $done/$total")
+            // A total taken from the file list may be rounded.
+            val complete = done >= total || (body.contentLength() <= 0 && sameSize(done, total))
+            if (total > 0 && !complete) throw IOException("incomplete $done/$total")
         }
     }
 
-    private companion object {
-        const val CAMERA_WAIT_MS = 60_000L
-        const val MAX_DROPS = 20
+    companion object {
+        const val GB = 1L shl 30
+        private const val CAMERA_WAIT_MS = 60_000L
+        private const val MAX_DROPS = 20
     }
 }
 

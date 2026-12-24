@@ -94,11 +94,21 @@ class WifiBinder(context: Context) {
         val cb = object : ConnectivityManager.NetworkCallback() {
             override fun onLost(network: Network) = handleLost(network)
         }
-        val req = NetworkRequest.Builder()
-            .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
-            .removeCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-            .build()
-        if (runCatching { cm.registerNetworkCallback(req, cb) }.isSuccess) watchCallback = cb
+        if (runCatching { cm.registerNetworkCallback(anyWifi(), cb) }.isSuccess) watchCallback = cb
+    }
+
+    private fun anyWifi() = NetworkRequest.Builder()
+        .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
+        .removeCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+        .build()
+
+    /** Tells (on a binder thread) about the Wi-Fi the phone is on and every one it joins, until the result is called. */
+    fun watchJoins(onJoined: (Network) -> Unit): () -> Unit {
+        val cb = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) = onJoined(network)
+        }
+        runCatching { cm.registerNetworkCallback(anyWifi(), cb) }
+        return { runCatching { cm.unregisterNetworkCallback(cb) } }
     }
 
     /** Gateway of the Wi-Fi network, which is almost always the dashcam itself. */

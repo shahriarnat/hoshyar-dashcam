@@ -5,11 +5,18 @@ import org.json.JSONObject
 import org.json.JSONTokener
 import java.net.URLEncoder
 
+/** File sizes in these lists are in KB. A number too large for that (files end at 4 GB) must be bytes. */
+internal fun appApiBytes(listed: Long): Long = when {
+    listed <= 0 -> 0
+    listed <= 4L * 1024 * 1024 -> listed * 1024
+    else -> listed
+}
+
 /**
  * JSON "/app/..." protocol used by many cameras sold with the Viidure / RoadCam style apps
- * (default address 192.168.169.1).
+ * (default address 192.168.169.1 or 192.168.0.1, port 80 or 8083).
  *
- * NOTE: endpoint names are best-effort (not verified against an official document).
+ * NOTE: there is no official document; the commands are the ones such cameras are known to accept.
  * Parsing is deliberately tolerant: it searches the JSON for the fields it needs instead of
  * assuming an exact layout. Use the Diagnostics screen to see what a given camera answers.
  */
@@ -33,17 +40,17 @@ class AppApiCam(host: String) : HttpCam(host) {
     private fun JSONObject.ok() = optInt("result", optInt("code", 0)) == 0
 
     override suspend fun probe(): DeviceInfo? {
-        val prod = json("/app/getproductinfo")
-        val attr = json("/app/getdeviceattr")
-        if (prod == null && attr == null) return null
+        val answers = listOf("/app/getdeviceattr", "/app/getproductinfo").mapNotNull { textOrNull(it)?.trim() }.filter(::isAnswer)
+        if (answers.isEmpty()) return null
         val extra = HashMap<String, String>()
-        listOfNotNull(prod?.optJSONObject("info"), attr?.optJSONObject("info")).forEach { o ->
-            o.keys().forEach { k -> extra[k] = o.opt(k)?.toString().orEmpty() }
-        }
+        answers.forEach { a -> FIELD.findAll(a).forEach { extra[it.groupValues[1]] = it.groupValues[2].trim('"') } }
         val model = extra["model"] ?: extra["product"] ?: extra["name"] ?: "Dashcam"
         val fw = extra["softver"] ?: extra["swver"] ?: extra["version"] ?: extra["otaver"] ?: ""
         return DeviceInfo(protocolName, host, model, fw, extra)
     }
+
+    /** Other devices may answer in JSON too: it must look like an answer to one of these commands. */
+    private fun isAnswer(s: String) = s.startsWith("{") && ("\"info\"" in s || "\"uuid\"" in s || "\"result\"" in s)
 
     override suspend fun onConnected() {
         textOrNull("/app/enterrecorder")
@@ -58,13 +65,13 @@ class AppApiCam(host: String) : HttpCam(host) {
         val out = ArrayList<LiveSource>()
         json("/app/getmediainfo")?.let { j ->
             findStrings(j).filter { it.startsWith("rtsp://", true) || it.startsWith("http://", true) }.forEach {
-                out += LiveSource(it.replace("0.0.0.0", host), if (it.startsWith("rtsp", true)) LiveType.RTSP else LiveType.MJPEG)
+                out += LiveSource(it.replace("0.0.0.0", ip), if (it.startsWith("rtsp", true)) LiveType.RTSP else LiveType.MJPEG)
             }
         }
-        out += LiveSource("rtsp://$host", LiveType.RTSP)
-        out += LiveSource("rtsp://$host:554/live/ch1", LiveType.RTSP)
-        out += LiveSource("rtsp://$host/live/tcp/ch1", LiveType.RTSP)
-        out += LiveSource("http://$host:8080/?action=stream", LiveType.MJPEG)
+        out += LiveSource("rtsp://$ip:554", LiveType.RTSP)
+        out += LiveSource("rtsp://$ip:554/live/ch1", LiveType.RTSP)
+        out += LiveSource("rtsp://$ip/live/tcp/ch1", LiveType.RTSP)
+        out += LiveSource("http://$ip:8080/?action=stream", LiveType.MJPEG)
         return out.distinctBy { it.url }
     }
 
@@ -100,17 +107,17 @@ class AppApiCam(host: String) : HttpCam(host) {
         if (path.isBlank() || !isMediaName(path)) return null
         val name = path.substringAfterLast('/')
         val url = if (path.startsWith("http", true)) path else base + (if (path.startsWith("/")) path else "/$path")
-        var time = o.optLong("createtime", 0)
-        if (time in 1..9_999_999_999) time *= 1000
-        if (time == 0L) time = parseDate(o.optString("createtimestr"), "yyyyMMddHHmmss", "yyyy-MM-dd HH:mm:ss")
+        // Text and file name are the camera's own clock. "createtime" is that too on some cameras, not UTC, so it comes last.
+        var time = parseDate(o.optString("createtimestr"), "yyyyMMddHHmmss", "yyyy-MM-dd HH:mm:ss")
         if (time == 0L) time = timeFromName(name)
+        if (time == 0L) time = o.optLong("createtime", 0).let { if (it in 1..9_999_999_999) it * 1000 else it }
         val realCat = if (isPhotoName(name)) Category.PHOTO else if (cat == Category.NORMAL) categoryFromPath(path, name) else cat
         return CamFile(
             name = name,
             path = path,
             url = url,
-            thumbUrl = "$base/app/getthumbnail?file=${enc(path)}",
-            size = o.optLong("size", 0),
+            thumbUrl = "$base/app/getthumbnail?file=${queryPath(path)}",
+            size = appApiBytes(o.optLong("size", 0)),
             time = time,
             category = realCat,
             locked = realCat == Category.EVENT,
@@ -125,7 +132,7 @@ class AppApiCam(host: String) : HttpCam(host) {
     }
 
     override suspend fun delete(file: CamFile): Boolean =
-        json("/app/deletefile?file=${enc(file.path)}")?.ok() == true
+        json("/app/deletefile?file=${queryPath(file.path)}")?.ok() == true
 
     override suspend fun isRecording(): Boolean? {
         val j = json("/app/getparamvalue?param=rec") ?: return recordingKnown
@@ -243,8 +250,11 @@ class AppApiCam(host: String) : HttpCam(host) {
     }
 
     private companion object {
+        /** "name":"text" or "name":123 */
+        val FIELD = Regex("\"(\\w+)\"\\s*:\\s*(\"[^\"]*\"|[\\w.+-]+)")
         val FOLDERS = listOf(
             "loop" to Category.NORMAL,
+            "race" to Category.NORMAL,
             "emr" to Category.EVENT,
             "event" to Category.EVENT,
             "park" to Category.PARKING,

@@ -25,7 +25,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.ContentCut
 import androidx.compose.material.icons.filled.PlayCircle
+import androidx.compose.material.icons.filled.Route
 import androidx.compose.material.icons.filled.SaveAlt
 import androidx.compose.material.icons.filled.SelectAll
 import androidx.compose.material.icons.filled.Share
@@ -61,7 +63,7 @@ import com.phanoos.hoshyardashcam.R
 import com.phanoos.hoshyardashcam.cam.Category
 import com.phanoos.hoshyardashcam.data.LocalFile
 
-private enum class GalleryFilter { ALL, VIDEO, PHOTO, EVENT }
+private enum class GalleryFilter { ALL, VIDEO, PHOTO, EVENT, CLIP }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -79,6 +81,7 @@ fun GalleryScreen(vm: AppViewModel) {
             GalleryFilter.VIDEO -> files.filter { it.isVideo }
             GalleryFilter.PHOTO -> files.filter { it.isPhoto }
             GalleryFilter.EVENT -> files.filter { it.category == Category.EVENT }
+            GalleryFilter.CLIP -> files.filter { it.isClip }
         }
     }
     val selecting = selected.isNotEmpty()
@@ -101,7 +104,9 @@ fun GalleryScreen(vm: AppViewModel) {
                 stringResource(R.string.tab_gallery), null,
                 stringResource(R.string.n_files, files.size) + " · " + fmtSize(files.sumOf { it.size }),
             ) {
-                IconButton(onClick = { vm.open(Overlay.Timeline(local = true)) }, enabled = files.any { it.isVideo }) {
+                val hasVideos = files.any { it.isVideo && !it.isClip }
+                IconButton(onClick = { vm.open(Overlay.Trips) }, enabled = hasVideos) { Icon(Icons.Filled.Route, stringResource(R.string.trips)) }
+                IconButton(onClick = { vm.open(Overlay.Timeline(local = true)) }, enabled = hasVideos) {
                     Icon(Icons.Filled.ViewTimeline, stringResource(R.string.timeline))
                 }
             }
@@ -118,6 +123,7 @@ fun GalleryScreen(vm: AppViewModel) {
                                     GalleryFilter.VIDEO -> R.string.videos
                                     GalleryFilter.PHOTO -> R.string.photos
                                     GalleryFilter.EVENT -> R.string.cat_event
+                                    GalleryFilter.CLIP -> R.string.clips
                                 },
                             ),
                         )
@@ -151,6 +157,7 @@ fun GalleryScreen(vm: AppViewModel) {
                     )
                     if (f.isVideo) Icon(Icons.Filled.PlayCircle, null, Modifier.align(Alignment.Center).size(36.dp), tint = Color.White.copy(alpha = .8f))
                     if (f.category == Category.EVENT) Icon(Icons.Filled.Lock, null, Modifier.align(Alignment.TopStart).padding(6.dp).size(16.dp), tint = EventOrange)
+                    if (f.isClip) Icon(Icons.Filled.ContentCut, null, Modifier.align(Alignment.TopStart).padding(6.dp).size(16.dp), tint = Amber)
                     if (checked) Icon(Icons.Filled.CheckCircle, null, Modifier.align(Alignment.TopEnd).padding(6.dp), tint = Amber)
                     Column(Modifier.align(Alignment.BottomStart).padding(8.dp)) {
                         Text(ltr(f.name), color = Color.White, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)

@@ -74,7 +74,10 @@ import com.phanoos.hoshyardashcam.R
 import com.phanoos.hoshyardashcam.cam.CamSetting
 import com.phanoos.hoshyardashcam.cam.Detector
 import com.phanoos.hoshyardashcam.cam.Feature
+import com.phanoos.hoshyardashcam.data.Downloads
+import com.phanoos.hoshyardashcam.net.hostOnly
 import kotlinx.coroutines.launch
+import java.io.File
 
 @Composable
 fun SettingsScreen(vm: AppViewModel) {
@@ -92,6 +95,15 @@ fun SettingsScreen(vm: AppViewModel) {
     var showProtocol by remember { mutableStateOf(false) }
     var showLang by remember { mutableStateOf(false) }
     var showWifi by remember { mutableStateOf(false) }
+    var autoConnect by remember { mutableStateOf(p.autoConnect) }
+    val night by vm.nightVision.collectAsStateWithLifecycle()
+    val localFiles by vm.localFiles.collectAsStateWithLifecycle()
+    var showNight by remember { mutableStateOf(false) }
+    var limit by remember { mutableStateOf(p.storageLimitGb) }
+    var showLimit by remember { mutableStateOf(false) }
+    // A new limit that would delete files right away: ask first.
+    var newLimit by remember { mutableStateOf<Pair<Int, List<File>>?>(null) }
+    val scope = rememberCoroutineScope()
 
     Column(Modifier.fillMaxSize()) {
         TopBar(stringResource(R.string.tab_settings), null)
@@ -115,6 +127,7 @@ fun SettingsScreen(vm: AppViewModel) {
                 supportingContent = { Text(p.wifiSsid.ifBlank { stringResource(R.string.not_set) }) },
                 modifier = Modifier.clickable { showWifi = true },
             )
+            SwitchRow(stringResource(R.string.auto_connect), stringResource(R.string.auto_connect_desc), autoConnect) { autoConnect = it; p.autoConnect = it }
             Column(Modifier.padding(horizontal = 16.dp)) {
                 OutlinedTextField(
                     host, { host = it; p.customHost = it }, Modifier.fillMaxWidth(),
@@ -130,6 +143,11 @@ fun SettingsScreen(vm: AppViewModel) {
             SwitchRow(stringResource(R.string.low_latency), stringResource(R.string.low_latency_desc), lowLat) { lowLat = it; p.lowLatency = it }
 
             SectionTitle(stringResource(R.string.sec_behavior))
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.night_vision)) },
+                supportingContent = { Text(nightLabel(night) + "\n" + stringResource(R.string.night_vision_desc)) },
+                modifier = Modifier.clickable { showNight = true },
+            )
             SwitchRow(stringResource(R.string.auto_time), stringResource(R.string.auto_time_desc), autoTime) { autoTime = it; p.autoSyncTime = it }
             SwitchRow(stringResource(R.string.auto_dl_events), stringResource(R.string.auto_dl_events_desc), autoDl) { autoDl = it; p.autoDownloadEvents = it }
             SwitchRow(stringResource(R.string.save_gallery_auto), stringResource(R.string.save_gallery_auto_desc), toGallery) { toGallery = it; p.saveToGallery = it }
@@ -144,7 +162,12 @@ fun SettingsScreen(vm: AppViewModel) {
             )
             ListItem(
                 headlineContent = { Text(stringResource(R.string.storage)) },
-                supportingContent = { Text(vm.media.root.absolutePath + " · " + fmtSize(remember { vm.media.usedBytes() })) },
+                supportingContent = { Text(ltr(vm.media.root.absolutePath) + " · " + fmtSize(remember(localFiles) { vm.media.usedBytes() })) },
+            )
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.storage_limit)) },
+                supportingContent = { Text(limitLabel(limit) + "\n" + stringResource(R.string.storage_limit_desc)) },
+                modifier = Modifier.clickable { showLimit = true },
             )
             NavRow(Icons.Filled.Info, stringResource(R.string.about), "v${BuildConfig.VERSION_NAME}") { vm.open(Overlay.About) }
             Spacer(Modifier.height(32.dp))
@@ -157,6 +180,35 @@ fun SettingsScreen(vm: AppViewModel) {
         protocol,
         onDismiss = { showProtocol = false },
     ) { protocol = it; p.protocol = it }
+
+    if (showNight) ChoiceDialog(
+        stringResource(R.string.night_vision),
+        (0..NightVision.MAX).map { "$it" to nightLabel(it) },
+        "$night",
+        onDismiss = { showNight = false },
+    ) { vm.setNightVision(it.toInt()) }
+
+    if (showLimit) ChoiceDialog(
+        stringResource(R.string.storage_limit),
+        listOf(0, 2, 5, 10, 20, 50, 100).map { "$it" to limitLabel(it) },
+        "$limit",
+        onDismiss = { showLimit = false },
+    ) { choice ->
+        val gb = choice.toInt()
+        scope.launch {
+            val surplus = vm.media.surplus(gb * Downloads.GB)
+            if (surplus.isEmpty()) { limit = gb; vm.setStorageLimit(gb, surplus) } else newLimit = gb to surplus
+        }
+    }
+    newLimit?.let { (gb, surplus) ->
+        ConfirmDialog(
+            stringResource(R.string.storage_limit),
+            stringResource(R.string.storage_limit_confirm, surplus.size, ltr(fmtSize(surplus.sumOf { it.length() }))),
+            stringResource(R.string.delete),
+            onConfirm = { limit = gb; vm.setStorageLimit(gb, surplus) },
+            onDismiss = { newLimit = null },
+        )
+    }
 
     if (showLang) ChoiceDialog(
         stringResource(R.string.language),
@@ -175,6 +227,13 @@ fun SettingsScreen(vm: AppViewModel) {
 }
 
 @Composable
+private fun nightLabel(level: Int): String =
+    stringResource(listOf(R.string.off, R.string.night_low, R.string.night_medium, R.string.night_high)[level.coerceIn(0, NightVision.MAX)])
+
+@Composable
+private fun limitLabel(gb: Int): String = if (gb <= 0) stringResource(R.string.no_limit) else stringResource(R.string.n_gigabytes, gb)
+
+@Composable
 private fun currentLanguageLabel(): String = when (AppCompatDelegate.getApplicationLocales().toLanguageTags().substringBefore('-')) {
     "fa" -> "فارسی"
     "en" -> "English"
@@ -185,8 +244,14 @@ private fun currentLanguageLabel(): String = when (AppCompatDelegate.getApplicat
 fun protocolLabel(id: String): String = when (id) {
     "auto" -> stringResource(R.string.proto_auto)
     "novatek" -> "Novatek (192.168.1.254)"
-    "appapi" -> "Viidure / App API (192.168.169.1)"
+    "appapi" -> "Viidure / App API (192.168.169.1, 192.168.0.1)"
     "hisilicon" -> "HiSilicon HiDvr (192.168.0.1)"
+    "mstar" -> "MStar / SigmaStar (192.72.1.1)"
+    "allwinner" -> "Allwinner (192.168.10.1)"
+    "jieli" -> "JieLi (192.168.1.1)"
+    "goplus" -> "GoPlus / GeneralPlus (192.168.25.1)"
+    "icatch" -> "iCatch (192.168.1.1)"
+    "ambarella" -> "Ambarella (192.168.42.1)"
     else -> stringResource(R.string.proto_generic)
 }
 
@@ -376,7 +441,11 @@ fun DebugScreen(vm: AppViewModel) {
         "App media" to "http://$host/app/getmediainfo",
         "App params" to "http://$host/app/getparamitems?param=all",
         "App files" to "http://$host/app/getfilelist?folder=loop&start=0&end=20",
-        "HiDvr attr" to "http://$host/cgi-bin/hisnet/getdeviceattr.cgi",
+        "App attr 8083" to "http://${hostOnly(host)}:8083/app/getdeviceattr",
+        "HiDvr attr" to "http://$host/cgi-bin/hisnet/getdeviceattr.cgi?",
+        "MStar" to "http://$host/cgi-bin/Config.cgi?action=get&property=Net.WIFI_AP.SSID",
+        "Allwinner" to "http://${hostOnly(host)}:8082/api/getdeviceinfo/?custom=1&cmd=2001",
+        "JieLi" to "http://${hostOnly(host)}:8080/mnt/spiflash/res/dev_desc.txt",
         "Root" to "http://$host/",
     )
 

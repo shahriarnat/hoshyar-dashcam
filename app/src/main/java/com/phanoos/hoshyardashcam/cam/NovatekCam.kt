@@ -62,10 +62,10 @@ class NovatekCam(host: String) : HttpCam(host) {
     }
 
     override suspend fun liveSources() = listOf(
-        LiveSource("rtsp://$host/xxx.mov", LiveType.RTSP),
-        LiveSource("rtsp://$host/xxx.mp4", LiveType.RTSP),
-        LiveSource("http://$host:8192", LiveType.MJPEG),
-        LiveSource("rtsp://$host:554/live", LiveType.RTSP),
+        LiveSource("rtsp://$ip/xxx.mov", LiveType.RTSP),
+        LiveSource("rtsp://$ip/xxx.mp4", LiveType.RTSP),
+        LiveSource("http://$ip:8192", LiveType.MJPEG),
+        LiveSource("rtsp://$ip:554/live", LiveType.RTSP),
     )
 
     override suspend fun enterBrowse() {

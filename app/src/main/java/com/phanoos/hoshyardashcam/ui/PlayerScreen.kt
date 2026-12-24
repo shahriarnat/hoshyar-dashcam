@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ContentCut
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.FullscreenExit
@@ -69,7 +70,9 @@ import com.phanoos.hoshyardashcam.AppViewModel
 import com.phanoos.hoshyardashcam.Overlay
 import com.phanoos.hoshyardashcam.R
 import com.phanoos.hoshyardashcam.gps.GpsExtractor
+import com.phanoos.hoshyardashcam.data.Trip
 import com.phanoos.hoshyardashcam.gps.GpsPoint
+import com.phanoos.hoshyardashcam.gps.pointAt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -109,7 +112,7 @@ fun PlayerScreen(vm: AppViewModel, o: Overlay.Player) {
     var playerView by remember { mutableStateOf<PlayerView?>(null) }
 
     val player = remember(o.uri) {
-        ExoPlayer.Builder(context, androidx.media3.exoplayer.DefaultRenderersFactory(context).setEnableDecoderFallback(true)).build().apply {
+        videoPlayer(context).apply {
             setMediaItem(MediaItem.fromUri(o.uri))
             setSeekParameters(SeekParameters.EXACT)
             playWhenReady = true
@@ -126,7 +129,7 @@ fun PlayerScreen(vm: AppViewModel, o: Overlay.Player) {
     }
     LaunchedEffect(o.local) {
         val f = o.local ?: return@LaunchedEffect
-        track = withContext(Dispatchers.IO) { runCatching { GpsExtractor.extract(f) }.getOrDefault(emptyList()) }
+        track = withContext(Dispatchers.IO) { runCatching { vm.tracks.of(f) }.getOrDefault(emptyList()) }
     }
     ImmersiveMode(fullscreen)
 
@@ -144,16 +147,19 @@ fun PlayerScreen(vm: AppViewModel, o: Overlay.Player) {
         )
     }
 
+    val night by vm.nightVision.collectAsState()
+    LaunchedEffect(playerView, night) { (playerView?.videoSurfaceView as? TextureView)?.let { NightVision.show(it, night) } }
     val grabFrame = {
         val tv = playerView?.videoSurfaceView as? TextureView
-        vm.saveSnapshot(tv?.bitmap)
+        vm.saveSnapshot(tv?.let { NightVision.grab(it, night) })
     }
 
     if (fullscreen) {
         Box(Modifier.fillMaxSize()) {
             video(Modifier.fillMaxSize())
-            IconButton(onClick = { fullscreen = false }, modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)) {
-                Icon(Icons.Filled.FullscreenExit, null, tint = Color.White)
+            Row(Modifier.align(Alignment.TopEnd).padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                NightButton(vm)
+                IconButton(onClick = { fullscreen = false }) { Icon(Icons.Filled.FullscreenExit, null, tint = Color.White) }
             }
             if (track.isNotEmpty()) SpeedBadge(track, positionMs, Modifier.align(Alignment.TopStart).padding(12.dp))
         }
@@ -163,10 +169,15 @@ fun PlayerScreen(vm: AppViewModel, o: Overlay.Player) {
     Column(Modifier.fillMaxSize()) {
         TopBar(ltr(o.title), { vm.back() }, o.local?.let { fmtDateTime(it.lastModified()) + " · " + fmtSize(it.length()) }) {
             // Open this clip in the day timeline (plays the following clips too).
-            IconButton(onClick = { player.pause(); vm.open(Overlay.Timeline(local = o.local != null, startUri = o.uri)) }) {
-                Icon(Icons.Filled.ViewTimeline, stringResource(R.string.timeline))
+            if (o.local == null || !vm.media.isClip(o.local)) {
+                IconButton(onClick = { player.pause(); vm.open(Overlay.Timeline(local = o.local != null, startUri = o.uri)) }) {
+                    Icon(Icons.Filled.ViewTimeline, stringResource(R.string.timeline))
+                }
             }
             if (o.local != null) {
+                IconButton(onClick = { vm.open(Overlay.Trim(o.local, player.currentPosition)) }) {
+                    Icon(Icons.Filled.ContentCut, stringResource(R.string.trim))
+                }
                 IconButton(onClick = { context.startActivity(Intent.createChooser(vm.media.shareIntent(listOf(o.local)), null)) }) {
                     Icon(Icons.Filled.Share, stringResource(R.string.share))
                 }
@@ -179,6 +190,7 @@ fun PlayerScreen(vm: AppViewModel, o: Overlay.Player) {
         Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f)) {
             video(Modifier.fillMaxSize())
             if (track.isNotEmpty()) SpeedBadge(track, positionMs, Modifier.align(Alignment.TopStart).padding(8.dp))
+            NightButton(vm, Modifier.align(Alignment.TopEnd).padding(8.dp))
         }
         ForceLtr { Column {
         Row(
@@ -196,21 +208,7 @@ fun PlayerScreen(vm: AppViewModel, o: Overlay.Player) {
             if (track.isNotEmpty()) {
                 IconButton(onClick = { showMap = !showMap }) { Icon(Icons.Filled.Map, stringResource(R.string.map)) }
                 IconButton(onClick = {
-                    scope.launch {
-                        val f = withContext(Dispatchers.IO) {
-                            File(context.cacheDir, (o.local?.nameWithoutExtension ?: "track") + ".gpx").apply {
-                                writeText(GpsExtractor.toGpx(o.title, track))
-                            }
-                        }
-                        val uri = androidx.core.content.FileProvider.getUriForFile(context, context.packageName + ".files", f)
-                        context.startActivity(
-                            Intent.createChooser(
-                                Intent(Intent.ACTION_SEND).setType("application/gpx+xml").putExtra(Intent.EXTRA_STREAM, uri)
-                                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),
-                                null,
-                            ),
-                        )
-                    }
+                    scope.launch { shareGpx(context, o.local?.nameWithoutExtension ?: "track", o.title, listOf(track)) }
                 }) { Icon(Icons.Filled.Route, stringResource(R.string.export_gpx)) }
             }
             IconButton(onClick = { fullscreen = true }) { Icon(Icons.Filled.Fullscreen, stringResource(R.string.fullscreen)) }
@@ -236,15 +234,12 @@ fun PlayerScreen(vm: AppViewModel, o: Overlay.Player) {
     }
 }
 
-/** GPS sample matching the video position (dashcams write one point per second). */
-internal fun pointAt(track: List<GpsPoint>, positionMs: Long): GpsPoint {
-    val start = track.first().timeMs
-    val target = start + positionMs
-    var best = track.first()
-    for (p in track) {
-        if (p.timeMs <= target) best = p else break
-    }
-    return best
+
+internal suspend fun shareGpx(context: android.content.Context, fileName: String, title: String, parts: List<List<GpsPoint>>) {
+    val f = withContext(Dispatchers.IO) { File(context.cacheDir, "$fileName.gpx").apply { writeText(GpsExtractor.routeToGpx(title, parts)) } }
+    val uri = androidx.core.content.FileProvider.getUriForFile(context, context.packageName + ".files", f)
+    val send = Intent(Intent.ACTION_SEND).setType("application/gpx+xml").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    context.startActivity(Intent.createChooser(send, null))
 }
 
 @Composable
@@ -258,8 +253,20 @@ internal fun SpeedBadge(track: List<GpsPoint>, positionMs: Long, modifier: Modif
     }
 }
 
+/** The route of a video with the car at [positionMs]. */
 @Composable
 internal fun TrackMap(vm: AppViewModel, track: List<GpsPoint>, positionMs: Long, modifier: Modifier) {
+    val label = remember(track) {
+        val t = Trip(track, 0)
+        String.format(Locale.getDefault(), "%.2f km · max %.0f km/h", t.meters / 1000, t.topSpeed)
+    }
+    RouteMap(vm, remember(track) { listOf(track) }, label, positionMs, modifier)
+}
+
+/** One or more routes on a map; [positionMs] null = without the car. */
+@Composable
+internal fun RouteMap(vm: AppViewModel, parts: List<List<GpsPoint>>, label: String?, positionMs: Long?, modifier: Modifier) {
+    val track = remember(parts) { parts.flatten() }
     val offlineFiles by vm.maps.files.collectAsState()
     val conn by vm.conn.collectAsState()
     val cameraConnected = conn is Conn.Connected
@@ -276,22 +283,21 @@ internal fun TrackMap(vm: AppViewModel, track: List<GpsPoint>, positionMs: Long,
 
     Box(modifier) {
         key(useOffline) {
-            MapCanvas(vm, track, positionMs, offline = useOffline, useNetwork = !cameraConnected, Modifier.fillMaxSize())
+            MapCanvas(vm, parts, positionMs, offline = useOffline, useNetwork = !cameraConnected, Modifier.fillMaxSize())
         }
         Text(
             stringResource(R.string.map_attribution),
             Modifier.align(Alignment.BottomEnd).background(Color.Black.copy(alpha = .5f)).padding(horizontal = 6.dp, vertical = 2.dp),
             color = Color.White, style = MaterialTheme.typography.labelSmall,
         )
-        val km = remember(track) { distanceKm(track) }
         Column(Modifier.align(Alignment.TopStart).padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(
-                ltr(String.format(Locale.getDefault(), "%.2f km · max %.0f km/h", km, track.maxOf { it.speed })),
+            if (label != null) Text(
+                ltr(label),
                 Modifier.background(Color.Black.copy(alpha = .55f)).padding(horizontal = 8.dp, vertical = 4.dp),
                 color = Color.White, style = MaterialTheme.typography.labelMedium,
             )
             // Which map is shown; tap to switch when an offline map covers this track.
-            val label = when {
+            val mapLabel = when {
                 useOffline -> stringResource(R.string.map_offline)
                 cameraConnected -> stringResource(R.string.map_online_cache)
                 else -> stringResource(R.string.map_online)
@@ -308,7 +314,7 @@ internal fun TrackMap(vm: AppViewModel, track: List<GpsPoint>, positionMs: Long,
                     Modifier.size(14.dp), tint = if (useOffline) Color.Black else Color.White,
                 )
                 Spacer(Modifier.width(4.dp))
-                Text(label, color = if (useOffline) Color.Black else Color.White, style = MaterialTheme.typography.labelSmall)
+                Text(mapLabel, color = if (useOffline) Color.Black else Color.White, style = MaterialTheme.typography.labelSmall)
             }
         }
     }
@@ -316,7 +322,7 @@ internal fun TrackMap(vm: AppViewModel, track: List<GpsPoint>, positionMs: Long,
 
 /** One MapView; rebuilt (via key) when switching between the offline and online map. */
 @Composable
-private fun MapCanvas(vm: AppViewModel, track: List<GpsPoint>, positionMs: Long, offline: Boolean, useNetwork: Boolean, modifier: Modifier) {
+private fun MapCanvas(vm: AppViewModel, parts: List<List<GpsPoint>>, positionMs: Long?, offline: Boolean, useNetwork: Boolean, modifier: Modifier) {
     val context = LocalContext.current
     // Own tile source per MapView: the Mapsforge provider registers itself on the source.
     val offlineSource = remember(offline) { if (offline) vm.maps.createTileSource(Locale.getDefault().language) else null }
@@ -350,15 +356,19 @@ private fun MapCanvas(vm: AppViewModel, track: List<GpsPoint>, positionMs: Long,
             runCatching { offlineSource?.dispose() }
         }
     }
-    LaunchedEffect(map, track) {
+    val hasCar = positionMs != null
+    LaunchedEffect(map, parts, hasCar) {
         map.overlays.clear()
-        val pts = track.map { GeoPoint(it.lat, it.lon) }
-        map.overlays.add(Polyline(map).apply {
-            setPoints(pts)
-            outlinePaint.color = AColor.rgb(255, 179, 0)
-            outlinePaint.strokeWidth = 10f
-        })
-        map.overlays.add(marker)
+        val lines = parts.map { part -> part.map { GeoPoint(it.lat, it.lon) } }
+        lines.forEach { line ->
+            map.overlays.add(Polyline(map).apply {
+                setPoints(line)
+                outlinePaint.color = AColor.rgb(255, 179, 0)
+                outlinePaint.strokeWidth = 10f
+            })
+        }
+        if (hasCar) map.overlays.add(marker)
+        val pts = lines.flatten()
         map.post {
             val box = BoundingBox.fromGeoPointsSafe(pts)
             if (pts.size > 1) map.zoomToBoundingBox(box.increaseByScale(1.3f), false) else {
@@ -366,8 +376,8 @@ private fun MapCanvas(vm: AppViewModel, track: List<GpsPoint>, positionMs: Long,
             }
         }
     }
-    LaunchedEffect(map, positionMs, track) {
-        val p = pointAt(track, positionMs)
+    LaunchedEffect(map, positionMs, parts) {
+        val p = pointAt(parts.first(), positionMs ?: return@LaunchedEffect)
         marker.position = GeoPoint(p.lat, p.lon)
         // osmdroid's Marker.rotation turns the icon the same way as compass bearing (checked on the emulator).
         marker.rotation = p.bearing
@@ -377,15 +387,6 @@ private fun MapCanvas(vm: AppViewModel, track: List<GpsPoint>, positionMs: Long,
     AndroidView({ map }, modifier.clipToBounds())
 }
 
-private fun distanceKm(track: List<GpsPoint>): Double {
-    var d = 0.0
-    for (i in 1 until track.size) {
-        val r = FloatArray(1)
-        android.location.Location.distanceBetween(track[i - 1].lat, track[i - 1].lon, track[i].lat, track[i].lon, r)
-        d += r[0]
-    }
-    return d / 1000.0
-}
 
 @Composable
 fun PhotoScreen(vm: AppViewModel, o: Overlay.Photo) {

@@ -3,6 +3,7 @@ package com.phanoos.hoshyardashcam
 import android.Manifest
 import android.app.Application
 import android.content.pm.PackageManager
+import android.net.Network
 import android.os.Build
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -15,19 +16,28 @@ import com.phanoos.hoshyardashcam.cam.DeviceInfo
 import com.phanoos.hoshyardashcam.cam.LiveSource
 import com.phanoos.hoshyardashcam.cam.SdInfo
 import com.phanoos.hoshyardashcam.data.CameraProfile
+import com.phanoos.hoshyardashcam.cam.timeFromFileName
 import com.phanoos.hoshyardashcam.data.LocalFile
+import com.phanoos.hoshyardashcam.data.profileForWifi
+import com.phanoos.hoshyardashcam.gps.GpsExtractor
+import com.phanoos.hoshyardashcam.gps.pointAt
+import com.phanoos.hoshyardashcam.media.ClipExporter
 import com.phanoos.hoshyardashcam.net.CameraAddress
 import com.phanoos.hoshyardashcam.net.Net
 import com.phanoos.hoshyardashcam.net.hostOnly
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -61,6 +71,20 @@ sealed interface Overlay {
     data object Profiles : Overlay
     /** Add ([id] null, optionally prefilled from [draft]) or edit a camera profile. */
     data class ProfileEdit(val id: String?, val draft: CameraProfile? = null) : Overlay
+    /** Cut a part out of a video on the phone; [positionMs] is what was on the screen. */
+    data class Trim(val file: File, val positionMs: Long) : Overlay
+    data object Trips : Overlay
+}
+
+/** Work on a clip cut out of a video. */
+sealed interface ClipWork {
+    data class Running(val progress: Float) : ClipWork
+    data class Done(val file: File, val share: Boolean) : ClipWork
+}
+
+/** What is written on the pictures of a clip. */
+data class ClipText(val time: Boolean, val speed: Boolean, val position: Boolean) {
+    val any get() = time || speed || position
 }
 
 class AppViewModel(app: Application) : AndroidViewModel(app) {
@@ -71,6 +95,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val activeProfile = MutableStateFlow<CameraProfile?>(null)
     val media = hApp.media
     val maps = hApp.maps
+    val tracks = hApp.tracks
     val downloads = hApp.downloads
     private val wifi = hApp.wifi
 
@@ -108,6 +133,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         downloads.onFinished = { _, _ -> refreshLocal() }
+        downloads.onCleanedUp = { toast(s(R.string.msg_cleaned_up, it)) }
+        // Never clean up what is being watched or cut.
+        media.isInUse = { f ->
+            overlays.value.any { (it is Overlay.Player && it.local == f) || (it is Overlay.Trim && it.file == f) || (it is Overlay.Timeline && it.local) }
+        }
         refreshLocal()
         wifi.onBoundNetworkLost = {
             viewModelScope.launch {
@@ -254,6 +284,36 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private fun noCameraMessage(ssid: String?) =
         s(R.string.err_no_camera) + (ssid?.let { "\n" + s(R.string.searched_wifi, "\u2066$it\u2069") } ?: "")
 
+    // ---------------- Connecting without a tap ----------------
+
+    /** The Wi-Fi that was dealt with: connected (or tried) once, or left by hand. */
+    private var handledWifi: Network? = null
+
+    /** Connects when the phone is on, or joins, the Wi-Fi of a saved camera; runs while the app is on the screen. */
+    suspend fun connectToKnownWifi() = callbackFlow {
+        val stop = wifi.watchJoins { trySend(it) }
+        awaitClose { stop() }
+    }.collectLatest { network ->
+        if (network == handledWifi) return@collectLatest
+        // Android may tell the name of the network a moment later.
+        repeat(8) {
+            if (!prefs.autoConnect || !localNetworkAllowed() || maps.isBusy()) return@collectLatest
+            if (conn.value is Conn.Working || conn.value is Conn.Connected) {
+                handledWifi = network
+                return@collectLatest
+            }
+            val ssid = wifi.currentSsid()
+            if (ssid != null) {
+                val profile = profileForWifi(ssid, profiles.list.value) ?: return@collectLatest
+                handledWifi = network
+                addLog("On the Wi-Fi of ${profile.name}: connecting")
+                connectProfile(profile)
+                return@collectLatest
+            }
+            delay(700)
+        }
+    }
+
     // ---------------- Local network permission (Android 17+) ----------------
 
     private val _localNetworkRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
@@ -296,7 +356,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Looks for the camera on the bound network and connects. False if there is none (the network is released). */
     private suspend fun detectAndConnect(allowGeneric: Boolean = true): Boolean {
         // Kept-alive sockets from an earlier session may be dead (camera idle timeout, Wi-Fi rebound);
-        // probes don't retry, so a stale one would make the camera look absent.
+        // a stale one could make the camera look absent.
         withContext(Dispatchers.IO) { Net.client.connectionPool.evictAll() }
         val gw = wifi.gatewayIp()
         addLog("Wi-Fi: ${wifi.currentSsid() ?: "?"}  gateway=${gw ?: "?"}  phone=${wifi.phoneIp() ?: "?"}")
@@ -315,6 +375,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             return false
         }
         val c = r.cam
+        cam?.close()
         cam = c
         Net.camLogin = login?.let { Net.CamLogin(it.user, it.pass, setOf(hostOnly(c.host))) }
         prefs.lastHost = c.host
@@ -341,11 +402,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun disconnect() {
         heartbeatJob?.cancel()
+        handledWifi = wifi.boundNetwork ?: handledWifi
         val c = cam
         cam = null
         viewModelScope.launch {
             if (c != null && browseMode) runCatching { c.exitBrowse() }
             browseMode = false
+            c?.close()
             wifi.release()
         }
         Net.camLogin = null
@@ -418,6 +481,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Camera gone: drop the Wi-Fi binding so the rest of the app (maps, reconnect) has network again. */
     private fun connectionLost() {
         heartbeatJob?.cancel()
+        cam?.close()
         cam = null
         Net.camLogin = null
         browseMode = false
@@ -483,6 +547,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     files.value = list
                     addLog("Files: ${list.size}")
                 }
+                withContext(Dispatchers.IO) { media.markLocked(files.value) }
                 if (prefs.autoDownloadEvents) {
                     val ev = files.value.filter { it.category == Category.EVENT && !media.exists(it.category, it.name, it.size) }
                     if (ev.isNotEmpty()) {
@@ -520,14 +585,23 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     // ---------------- Local gallery ----------------
 
     fun refreshLocal() {
-        viewModelScope.launch { localFiles.value = media.list() }
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { downloads.forgetDeleted() }
+            localFiles.value = media.list()
+        }
     }
 
     fun deleteLocal(list: List<File>) {
         viewModelScope.launch {
-            list.forEach { it.delete() }
+            withContext(Dispatchers.IO) { list.forEach { media.delete(it) } }
             refreshLocal()
         }
+    }
+
+    /** Sets the storage limit and deletes [surplus], which the user has agreed to. */
+    fun setStorageLimit(gb: Int, surplus: List<File>) {
+        prefs.storageLimitGb = gb
+        if (surplus.isNotEmpty()) deleteLocal(surplus)
     }
 
     fun exportLocal(list: List<File>) {
@@ -535,6 +609,73 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val ok = list.count { media.exportToGallery(it) }
             toast(s(R.string.msg_exported, ok))
         }
+    }
+
+    // ---------------- Night vision ----------------
+
+    val nightVision = MutableStateFlow(prefs.nightVision)
+
+    fun setNightVision(level: Int) {
+        prefs.nightVision = level
+        nightVision.value = level
+    }
+
+    // ---------------- Clips ----------------
+
+    val clipWork = MutableStateFlow<ClipWork?>(null)
+    private var clipJob: Job? = null
+
+    /** Saves the part [fromMs]..[toMs] of a video as a new file, with [text] written on the pictures if wanted. */
+    fun makeClip(source: File, fromMs: Long, toMs: Long, text: ClipText, share: Boolean) {
+        if (clipJob?.isActive == true) return
+        clipWork.value = ClipWork.Running(0f)
+        clipJob = viewModelScope.launch(Dispatchers.IO) {
+            val recorded = timeFromFileName(source.name)
+            val part = File(media.clipsDir(), "clip.part")
+            try {
+                val track = runCatching { tracks.of(source) }.getOrDefault(emptyList())
+                val exporter = ClipExporter(source, { clipWork.value = ClipWork.Running(it.coerceIn(0f, 1f)) }, { ensureActive() })
+                val clip = if (text.any) {
+                    val time = SimpleDateFormat("yyyy/MM/dd  HH:mm:ss", Locale.US)
+                    exporter.stamp(fromMs, toMs, part) { position ->
+                        val p = if (track.isEmpty()) null else pointAt(track, position)
+                        listOfNotNull(
+                            if (text.time && recorded > 0) time.format(Date(recorded + position)) else null,
+                            listOfNotNull(
+                                p?.takeIf { text.speed }?.let { String.format(Locale.US, "%.0f km/h", it.speed) },
+                                p?.takeIf { text.position }?.let { String.format(Locale.US, "%.5f, %.5f", it.lat, it.lon) },
+                            ).joinToString("   ").ifEmpty { null },
+                        )
+                    }
+                } else exporter.copy(fromMs, toMs, part)
+                val start = if (recorded > 0) recorded + clip.startMs else 0
+                val target = media.newClip(source, start)
+                if (!part.renameTo(target)) throw java.io.IOException("rename failed")
+                if (start > 0) target.setLastModified(start)
+                // The route of this part goes along, so the clip has its own map in the player.
+                if (track.isNotEmpty()) {
+                    val zero = track.first().timeMs
+                    val route = track.filter { it.timeMs - zero in clip.startMs - 1000..toMs }
+                    if (route.isNotEmpty()) File(target.path.removeSuffix(".mp4") + ".NMEA").writeText(GpsExtractor.toNmea(route))
+                }
+                if (prefs.saveToGallery) media.exportToGallery(target)
+                refreshLocal()
+                toast(s(if (clip.soundLost) R.string.msg_clip_no_sound else R.string.msg_clip_saved))
+                clipWork.value = ClipWork.Done(target, share)
+            } catch (e: Exception) {
+                part.delete()
+                clipWork.value = null
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                addLog("Clip of ${source.name} failed: ${e.javaClass.simpleName}: ${e.message}")
+                toast(s(R.string.err_clip))
+            }
+        }
+    }
+
+    fun cancelClip() {
+        clipJob?.cancel()
+        // Finished just now, but nobody is there to share it.
+        clipWork.update { if (it is ClipWork.Done) null else it }
     }
 
     // ---------------- Camera settings ----------------
@@ -612,6 +753,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     override fun onCleared() {
         heartbeatJob?.cancel()
+        media.isInUse = { false }
+        downloads.onCleanedUp = null
         super.onCleared()
     }
 }

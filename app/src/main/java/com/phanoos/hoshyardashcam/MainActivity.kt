@@ -30,6 +30,7 @@ class MainActivity : AppCompatActivity() {
         if (savedInstanceState == null) handleIntent(intent)
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
+                launch { vm.connectToKnownWifi() }
                 launch { vm.localNetworkRequests.collect { localNetworkLauncher.launch(Manifest.permission.ACCESS_LOCAL_NETWORK) } }
                 if (Build.VERSION.SDK_INT >= 33) launch {
                     (application as HoshyarApp).downloadNotifier.permissionRequests.collect { notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }

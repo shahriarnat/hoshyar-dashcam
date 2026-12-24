@@ -1,6 +1,13 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+}
+
+// Your own signing key, if you have one (see "Signing" in README.md). Never commit this file or the key.
+val ownKey = Properties().apply {
+    rootProject.file("keystore.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
 }
 
 android {
@@ -15,10 +22,19 @@ android {
         applicationId = "com.phanoos.hoshyardashcam"
         minSdk = 24
         targetSdk = 37
-        versionCode = 5
-        versionName = "1.3.0"
+        versionCode = 7
+        versionName = "1.5.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    signingConfigs {
+        if (ownKey.isNotEmpty()) create("own") {
+            storeFile = rootProject.file(ownKey.getProperty("storeFile"))
+            storePassword = ownKey.getProperty("storePassword")
+            keyAlias = ownKey.getProperty("keyAlias")
+            keyPassword = ownKey.getProperty("keyPassword")
+        }
     }
 
     buildTypes {
@@ -26,8 +42,8 @@ android {
             optimization {
                 enable = true
             }
-            // Free & open: sign release with the debug key so the APK installs without extra setup.
-            signingConfig = signingConfigs.getByName("debug")
+            // Without a key of your own the debug key is used, so the APK installs without extra setup.
+            signingConfig = signingConfigs.findByName("own") ?: signingConfigs.getByName("debug")
         }
     }
     compileOptions {

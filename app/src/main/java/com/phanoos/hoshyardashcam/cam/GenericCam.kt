@@ -21,12 +21,13 @@ class GenericCam(host: String, private val customLive: String?) : HttpCam(host) 
         customLive?.takeIf { it.isNotBlank() }?.let {
             out += LiveSource(it, if (it.startsWith("rtsp", true)) LiveType.RTSP else LiveType.MJPEG)
         }
-        out += LiveSource("rtsp://$host:554/livestream/1", LiveType.RTSP)
-        out += LiveSource("rtsp://$host/live", LiveType.RTSP)
-        out += LiveSource("rtsp://$host", LiveType.RTSP)
-        out += LiveSource("rtsp://$host/xxx.mov", LiveType.RTSP)
-        out += LiveSource("http://$host:8192", LiveType.MJPEG)
-        out += LiveSource("http://$host:8080/?action=stream", LiveType.MJPEG)
+        out += LiveSource("rtsp://$ip:554/livestream/1", LiveType.RTSP)
+        out += LiveSource("rtsp://$ip/live", LiveType.RTSP)
+        out += LiveSource("rtsp://$ip", LiveType.RTSP)
+        out += LiveSource("rtsp://$ip/xxx.mov", LiveType.RTSP)
+        out += LiveSource("rtsp://$ip:8554/ch01", LiveType.RTSP)
+        out += LiveSource("http://$ip:8192", LiveType.MJPEG)
+        out += LiveSource("http://$ip:8080/?action=stream", LiveType.MJPEG)
         return out
     }
 

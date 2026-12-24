@@ -3,6 +3,7 @@ package com.phanoos.hoshyardashcam.ui
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.view.TextureView
+import android.widget.FrameLayout
 import androidx.annotation.OptIn
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -33,7 +34,6 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.rtsp.RtspMediaSource
-import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import com.phanoos.hoshyardashcam.cam.LiveSource
 import com.phanoos.hoshyardashcam.cam.LiveType
 import com.phanoos.hoshyardashcam.net.Net
@@ -72,11 +72,13 @@ fun LiveStreamView(
     modifier: Modifier = Modifier,
     /** Camera login (user to password) for RTSP; HTTP logins go through [Net]'s authenticator. */
     login: Pair<String, String>? = null,
+    /** See [NightVision]. */
+    night: Int = 0,
 ) {
     Box(modifier.background(Color.Black), contentAlignment = Alignment.Center) {
         when (source.type) {
-            LiveType.MJPEG -> MjpegView(source.url, epoch, grabber, onState)
-            else -> ExoLiveView(source, epoch, forceTcp, lowLatency, muted, grabber, onState, login)
+            LiveType.MJPEG -> MjpegView(source.url, epoch, grabber, onState, night)
+            else -> ExoLiveView(source, epoch, forceTcp, lowLatency, muted, grabber, onState, login, night)
         }
     }
 }
@@ -92,6 +94,7 @@ private fun ExoLiveView(
     grabber: FrameGrabber,
     onState: (LiveState) -> Unit,
     login: Pair<String, String>?,
+    night: Int,
 ) {
     val context = LocalContext.current
     val stateCb by rememberUpdatedState(onState)
@@ -114,7 +117,7 @@ private fun ExoLiveView(
                         .createMediaSource(item),
                 )
             } else {
-                setMediaSource(DefaultMediaSourceFactory(context).createMediaSource(MediaItem.fromUri(source.url)))
+                setMediaSource(mediaSources(context).createMediaSource(MediaItem.fromUri(source.url)))
             }
             playWhenReady = true
             prepare()
@@ -147,22 +150,25 @@ private fun ExoLiveView(
     }
 
     AndroidView(
-        factory = { ctx -> TextureView(ctx) },
-        update = { tv ->
+        factory = { ctx -> FrameLayout(ctx).apply { addView(TextureView(ctx)) } },
+        update = { frame ->
+            val tv = frame.getChildAt(0) as TextureView
             player.setVideoTextureView(tv)
-            grabber.grab = { tv.bitmap }
+            NightVision.show(tv, night)
+            grabber.grab = { NightVision.grab(tv, night) }
         },
         modifier = Modifier.aspectRatio(ratio),
     )
 }
 
 @Composable
-private fun MjpegView(url: String, epoch: Int, grabber: FrameGrabber, onState: (LiveState) -> Unit) {
+private fun MjpegView(url: String, epoch: Int, grabber: FrameGrabber, onState: (LiveState) -> Unit, night: Int) {
     var frame by remember { mutableStateOf<Bitmap?>(null) }
     val stateCb by rememberUpdatedState(onState)
+    val level by rememberUpdatedState(night)
     LaunchedEffect(url, epoch) {
         stateCb(LiveState.Loading)
-        grabber.grab = { frame?.copy(Bitmap.Config.ARGB_8888, false) }
+        grabber.grab = { frame?.copy(Bitmap.Config.ARGB_8888, false)?.let { NightVision.brighten(it, level) } }
         try {
             withContext(Dispatchers.IO) {
                 val req = Request.Builder().url(url).build()
@@ -189,7 +195,7 @@ private fun MjpegView(url: String, epoch: Int, grabber: FrameGrabber, onState: (
         }
     }
     frame?.let {
-        Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+        Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit, colorFilter = remember(night) { NightVision.colorFilter(night) })
     }
 }
 

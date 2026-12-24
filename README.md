@@ -19,8 +19,14 @@ A **free and open-source Android app** for viewing and managing Wi-Fi dashcams. 
 
 - **Automatic camera detection.** Supported families:
   - Novatek (`192.168.1.254`)
-  - Viidure-style cameras with the App API (`192.168.169.1`)
+  - Viidure-style cameras with the App API (`192.168.169.1` or `192.168.0.1`, port 80 or 8083)
   - HiSilicon / HiDvr (`192.168.0.1`)
+  - MStar / SigmaStar (`192.72.1.1`)
+  - Allwinner (`192.168.10.1`)
+  - JieLi (`192.168.1.1`)
+  - GoPlus (`192.168.25.1`)
+  - iCatch (`192.168.1.1`)
+  - Ambarella (`192.168.42.1`)
   - If the camera is at none of the usual addresses, every address on the current Wi-Fi is searched. No IP is needed.
   - a generic RTSP/HTTP mode
 
@@ -34,14 +40,16 @@ A **free and open-source Android app** for viewing and managing Wi-Fi dashcams. 
   - an optional camera login (username and password)
 
   Saved cameras are listed on the Camera tab: one tap joins the Wi-Fi and connects, with nothing to type again. After an automatic connection, **Save camera** fills the profile in from the live connection. Profiles can be edited or deleted, also from **Settings → Saved cameras**.
+- **Connects by itself.** When the app is open and the phone joins the Wi-Fi of a saved camera, the app connects without a tap. Location must be on, because Android hides the Wi-Fi name otherwise. Can be switched off in Settings.
 - **Network binding.** The camera's Wi-Fi has no internet, so Android often routes traffic elsewhere. The app sends its camera traffic over that Wi-Fi anyway and notices when the link drops.
-- **Manual override.** A custom IP, a fixed protocol, or a custom live-stream URL for cameras that auto-detection misses.
+- **Manual override.** A custom IP, a preferred protocol (asked first, then the others), or a custom live-stream URL for cameras that auto-detection misses.
 
 ### Live view and remote control
 
 - RTSP (over TCP or UDP) and MJPEG live view, with a low-latency mode and fullscreen.
 - Several stream URLs are tried automatically, and you can switch the live source by hand.
 - Start/stop recording, take a photo with the camera, or save a snapshot of the live picture on the phone.
+- **Night vision** in three levels brightens a dark picture, in live view and in the player. Snapshots are saved as you see them; the video itself is not changed.
 
 ### Memory card browser
 
@@ -66,6 +74,19 @@ A **free and open-source Android app** for viewing and managing Wi-Fi dashcams. 
   - Reads the GPS data Novatek cameras embed in their MP4/MOV files.
   - Reads side-car NMEA files (`.NMEA`, `.txt`, `.log`).
 - Opens dashcam videos from any file manager ("Open with…").
+
+### Cutting and sharing clips
+
+- Cut a part out of a downloaded video, for example the 30 seconds around an accident, and share it right away.
+- Without text the cut is lossless and quick. It starts at the key frame before the chosen point, so up to a few seconds earlier.
+- **Date and time, speed and GPS position** can be written on the picture. The video is then encoded again and starts exactly at the chosen point.
+- The GPS route of the part is kept with the clip in the app.
+
+### Trip report
+
+- Distance, driving time, average and top speed for each day, from the GPS data in the downloaded videos.
+- The whole route of the day on the map, or one trip at a time. A break of more than five minutes starts a new trip.
+- Share the numbers as text or the route as GPX.
 
 ### Day timeline
 
@@ -112,6 +133,7 @@ All clips of a day appear on one time axis, the way a dashcam records them:
 
 - Downloaded videos and photos in one place.
 - Share, save to the phone gallery, or delete.
+- **Storage limit** (off by default): when the videos on the phone reach the size you choose, the oldest normal and parking videos are deleted. Event / locked videos, photos and clips are never deleted automatically.
 
 ### Diagnostics
 
@@ -158,9 +180,17 @@ If the camera is not found, make sure the phone is on the camera's Wi-Fi, then o
 | Protocol | Status |
 |---|---|
 | **Novatek** (`?custom=1&cmd=NNNN`) | Based on community documentation (dashcamtalk). Tested against a simulated camera. |
-| **Viidure / App API** (`/app/...`) | Command names are a best effort and not yet confirmed on a real camera. Response parsing is lenient. |
-| **HiSilicon (HiDvr)** | The live URL `rtsp://IP:554/livestream/1` and direct file download are documented. CGI names are a best guess. |
+| **Viidure / App API** (`/app/...`) | Commands are the ones these cameras are known to accept. Tested against a simulated camera, not yet on a real one. Response parsing is lenient. |
+| **HiSilicon (HiDvr)** | Same as above. The number of the live channel is asked from the camera (`rtsp://IP:554/livestream/<channel>`). |
+| **MStar / SigmaStar** (`Config.cgi`) | Detection, live view, files, photo and clock. Detection and the file list were tested against a simulated camera; nothing on a real one yet. |
+| **Allwinner** (port 8082) | Detection, live view, files, recording, photo, clock and settings. Simulated camera only. |
+| **JieLi** (port 3333) | Detection, live view, files, recording, photo, clock and settings. Simulated camera only. |
+| **GoPlus** (port 8081) | Detection, live view, files, recording, photo and clock. Camera settings are not offered. Simulated camera only. |
+| **iCatch** (PTP/IP, port 15740) | Detection, live view, files, recording, photo and clock. How to switch the camera between its modes is not known, so some models may refuse a command. Simulated camera only. |
+| **Ambarella** (port 7878) | Detection, live view, files, recording, photo, clock and settings. Written from general knowledge of these cameras. Simulated camera only. |
 | **Generic** | Any camera with an RTSP stream or an HTML file listing. |
+
+The simulated cameras were written for this project from the same knowledge as the app, so they cannot show where a real camera behaves differently. Reports from real cameras are very welcome.
 
 If your camera does not fully work, open **Diagnostics**, tap **Copy**, and send the output together with the camera model so support can be added.
 
@@ -172,20 +202,40 @@ Requirements: Android SDK (compileSdk 37.1) and JDK 17 or newer.
 
 ```powershell
 .\gradlew.bat assembleRelease      # APK: app/build/outputs/apk/release/app-release.apk
-.\gradlew.bat testDebugUnitTest    # unit tests (GPS parser, timeline model)
+.\gradlew.bat testDebugUnitTest    # unit tests (camera protocols, GPS, trips, timeline)
 ```
 
 The build uses Kotlin, Jetpack Compose (Material 3), Media3 ExoPlayer (with RTSP), OkHttp, Coil, osmdroid and Mapsforge.
+
+### Signing
+
+Without a key of your own, the release build is signed with the debug key. To use your own key, create one:
+
+```powershell
+keytool -genkeypair -v -keystore hoshyar.jks -alias hoshyar -keyalg RSA -keysize 4096 -validity 10000
+```
+
+Then put a file named `keystore.properties` in the project folder:
+
+```properties
+storeFile=hoshyar.jks
+storePassword=...
+keyAlias=hoshyar
+keyPassword=...
+```
+
+Both files are ignored by Git. Keep a copy of the key in a safe place: updates must be signed with the same key. Android does not install an APK with a different signature over the old one, so the app has to be uninstalled once when the key changes, and its downloaded videos and saved cameras go with it.
 
 ### Project layout
 
 ```
 app/src/main/java/com/phanoos/hoshyardashcam/
-├── cam/    Camera protocols (Novatek, App API, HiSilicon, generic) and auto-detection
-├── net/    HTTP client and camera Wi-Fi join / network binding
-├── data/   Settings, camera profiles, downloads, local media, offline maps, timeline model
+├── cam/    Camera protocols (one file per family) and auto-detection
+├── net/    HTTP client, camera Wi-Fi join / network binding, local bridge for socket cameras
+├── data/   Settings, camera profiles, downloads, local media, offline maps, timeline and trips
 ├── gps/    GPS extraction from Novatek MP4/MOV and NMEA files
-└── ui/     Compose screens: live, saved cameras, files, gallery, player, timeline, maps, settings
+├── media/  Cutting clips and writing text on the picture
+└── ui/     Compose screens: live, saved cameras, files, gallery, player, timeline, clips, trips, maps, settings
 ```
 
 ---
@@ -194,7 +244,7 @@ app/src/main/java/com/phanoos/hoshyardashcam/
 
 - While the phone is on the camera's Wi-Fi, the online map cannot load because that network has no internet. Install an offline map to see maps in this state.
 - Seeking within clips that play straight from the camera card lands on the nearest keyframe, up to about a second off. This keeps the camera from being flooded with requests.
-- The release build is signed with the debug key. That is fine for direct installation, but publishing to a store needs your own signing key.
+- The release build is signed with the debug key unless you add your own (see [Signing](#signing)). That is fine for direct installation, but publishing to a store needs your own key.
 
 ---
 

@@ -16,7 +16,7 @@ import java.util.UUID
 data class CameraProfile(
     val id: String = UUID.randomUUID().toString(),
     val name: String,
-    /** auto | novatek | appapi | hisilicon | generic */
+    /** One of Detector.PROTOCOLS. */
     val protocol: String = "auto",
     val wifiSsid: String = "",
     val wifiPass: String = "",
@@ -55,6 +55,10 @@ data class CameraProfile(
         )
     }
 }
+
+/** The saved camera with this Wi-Fi; with several (e.g. two of the same model) the one used last. */
+internal fun profileForWifi(ssid: String?, profiles: List<CameraProfile>): CameraProfile? =
+    if (ssid.isNullOrBlank()) null else profiles.filter { it.wifiSsid == ssid }.maxByOrNull { it.lastUsed }
 
 /** Saved camera profiles, stored as JSON in the app's private preferences. */
 class CameraProfiles(context: Context) {

@@ -44,7 +44,7 @@
     <string name="open_wifi_settings">باز کردن تنظیمات وای‌فای گوشی</string>
     <string name="wifi_ssid">نام وای‌فای (SSID)</string>
     <string name="wifi_password">رمز وای‌فای</string>
-    <string name="connect_steps">۱. وای‌فای دوربین را روشن کنید.\n۲. گوشی را به آن وصل کنید (اگر اندروید گفت «اینترنت ندارد»، گزینه «ماندن در این شبکه» را بزنید).\n۳. «اتصال به دوربین» را بزنید؛ برنامه نوع دوربین را خودکار تشخیص می‌دهد.\n۴. «ذخیره دوربین» را بزنید تا دفعهٔ بعد فقط با لمس نامش وصل شوید.\n\nپشتیبانی: Novatek، دوربین‌های Viidure (App API)، HiSilicon (HiDvr) و حالت عمومی RTSP/HTTP.</string>
+    <string name="connect_steps">۱. وای‌فای دوربین را روشن کنید.\n۲. گوشی را به آن وصل کنید (اگر اندروید گفت «اینترنت ندارد»، گزینه «ماندن در این شبکه» را بزنید).\n۳. «اتصال به دوربین» را بزنید؛ برنامه نوع دوربین را خودکار تشخیص می‌دهد.\n۴. «ذخیره دوربین» را بزنید تا دفعهٔ بعد فقط با لمس نامش وصل شوید.\n\nپشتیبانی: Novatek، دوربین‌های Viidure (App API)، HiSilicon (HiDvr)، MStar / SigmaStar، Allwinner، JieLi، GoPlus، iCatch، Ambarella و حالت عمومی RTSP/HTTP.</string>
 
     <!-- Live -->
     <string name="live_failed">پخش زنده برقرار نشد</string>
@@ -187,7 +187,7 @@
     <!-- About -->
     <string name="about_text">هوشیار دش‌کم یک نرم‌افزار کاملاً رایگان و متن‌باز برای مشاهده و مدیریت دوربین‌های خودرو (دش‌کم) از طریق وای‌فای است. بدون تبلیغات، بدون حساب کاربری، بدون لایسنس و بدون ارسال هیچ داده شخصی؛ اینترنت فقط برای نقشه استفاده می‌شود.</string>
     <string name="features_title">امکانات</string>
-    <string name="features_list">• تشخیص خودکار دوربین (Novatek، Viidure، HiSilicon و عمومی)\n• اتصال یک‌لمسی به وای‌فای دوربین بدون خروج از برنامه\n• چند دوربین: ذخیره وای‌فای، IP، پروتکل و رمز هر دوربین با یک نام\n• پخش زنده با تأخیر کم، تمام‌صفحه و عکس از تصویر\n• شروع/توقف ضبط و عکس‌برداری از راه دور\n• مرور فایل‌ها به تفکیک عادی/رویداد/پارک/عکس با پیش‌نمایش\n• دانلود گروهی با ادامه دانلود قطع‌شده\n• دانلود خودکار فیلم‌های تصادف/رویداد\n• پخش مستقیم از کارت دوربین بدون دانلود\n• پخش‌کننده با سرعت ۰٫۲۵ تا ۸ برابر و حرکت فریم به فریم\n• نمایش مسیر GPS روی نقشه همگام با ویدیو، سرعت و مسافت\n• خروجی مسیر به GPX\n• تایم‌لاین روزانه: پخش پشت‌سرهم، نشانه رویدادها، دوربین جلو/عقب\n• نقشه آفلاین (ایران و کشورهای همسایه) که روی وای‌فای دوربین هم کار می‌کند\n• تنظیمات دوربین، همگام‌سازی ساعت و فرمت کارت\n• گالری با اشتراک‌گذاری و ذخیره در گالری گوشی\n• باز کردن فیلم‌های دش‌کم از مدیر فایل\n• ابزار عیب‌یابی برای دوربین‌های ناشناخته\n• رابط فارسی و انگلیسی</string>
+    <string name="features_list">• تشخیص خودکار دوربین (Novatek، Viidure، HiSilicon، MStar، Allwinner، JieLi، GoPlus، iCatch، Ambarella و عمومی)\n• اتصال یک‌لمسی به وای‌فای دوربین بدون خروج از برنامه\n• اتصال خودکار وقتی گوشی به وای‌فای دوربین ذخیره‌شده وصل شود\n• چند دوربین: ذخیره وای‌فای، IP، پروتکل و رمز هر دوربین با یک نام\n• پخش زنده با تأخیر کم، تمام‌صفحه و عکس از تصویر\n• شروع/توقف ضبط و عکس‌برداری از راه دور\n• مرور فایل‌ها به تفکیک عادی/رویداد/پارک/عکس با پیش‌نمایش\n• دانلود گروهی با ادامه دانلود قطع‌شده\n• دانلود خودکار فیلم‌های تصادف/رویداد\n• پخش مستقیم از کارت دوربین بدون دانلود\n• پخش‌کننده با سرعت ۰٫۲۵ تا ۸ برابر و حرکت فریم به فریم\n• نمایش مسیر GPS روی نقشه همگام با ویدیو، سرعت و مسافت\n• خروجی مسیر به GPX\n• دید در شب: روشن کردن تصویر تاریک در پخش زنده و پخش فیلم\n• برش و ارسال بخشی از فیلم، با امکان نوشتن تاریخ، سرعت و موقعیت روی تصویر\n• گزارش سفر هر روز: مسافت، زمان رانندگی، سرعت میانگین و بیشترین سرعت روی نقشه\n• سقف فضای گوشی با حذف خودکار قدیمی‌ترین فیلم‌های عادی (فیلم‌های رویداد حذف نمی‌شوند)\n• تایم‌لاین روزانه: پخش پشت‌سرهم، نشانه رویدادها، دوربین جلو/عقب\n• نقشه آفلاین (ایران و کشورهای همسایه) که روی وای‌فای دوربین هم کار می‌کند\n• تنظیمات دوربین، همگام‌سازی ساعت و فرمت کارت\n• گالری با اشتراک‌گذاری و ذخیره در گالری گوشی\n• باز کردن فیلم‌های دش‌کم از مدیر فایل\n• ابزار عیب‌یابی برای دوربین‌های ناشناخته\n• رابط فارسی و انگلیسی</string>
     <string name="licenses_text">کتابخانه‌های استفاده‌شده همگی متن‌باز و رایگان هستند: AndroidX و Jetpack Compose، Media3 ExoPlayer، OkHttp، Coil (Apache 2.0) و osmdroid با نقشه OpenStreetMap (© مشارکت‌کنندگان OpenStreetMap، ODbL)؛ Mapsforge و osmdroid-mapsforge (LGPLv3).</string>
     <!-- Offline maps -->
     <string name="map_offline">نقشه آفلاین</string>
@@ -273,4 +273,46 @@
     <string name="no_saved_cameras">هنوز دوربینی ذخیره نشده. یک دوربین اضافه کنید، یا پس از اتصال «ذخیره دوربین» را بزنید.</string>
     <string name="connect_auto">جستجوی خودکار دوربین</string>
     <string name="last_found">آخرین اتصال: %1$s</string>
+    <!-- Night vision -->
+    <string name="night_vision">دید در شب</string>
+    <string name="night_vision_desc">تصویر تاریک را هنگام پخش زنده و پخش فیلم روشن‌تر نشان می‌دهد؛ خود فیلم تغییر نمی‌کند</string>
+    <string name="off">خاموش</string>
+    <string name="night_low">کم</string>
+    <string name="night_medium">متوسط</string>
+    <string name="night_high">زیاد</string>
+    <!-- Automatic connection -->
+    <string name="auto_connect">اتصال خودکار</string>
+    <string name="auto_connect_desc">وقتی برنامه باز است و گوشی به وای‌فای یک دوربین ذخیره‌شده وصل شود، بدون لمس وصل می‌شود. مکان (موقعیت) گوشی باید روشن باشد تا نام وای‌فای خوانده شود</string>
+    <!-- Storage limit -->
+    <string name="storage_limit">سقف فضای فیلم‌ها در گوشی</string>
+    <string name="storage_limit_desc">با پر شدن این فضا، قدیمی‌ترین فیلم‌های عادی و پارک حذف می‌شوند. فیلم‌های رویداد، عکس‌ها و برش‌ها هرگز خودکار حذف نمی‌شوند</string>
+    <string name="storage_limit_confirm">برای رسیدن به این سقف، همین حالا %1$d فیلم قدیمی (%2$s) از گوشی حذف می‌شود. این کار قابل بازگشت نیست.</string>
+    <string name="no_limit">بدون سقف</string>
+    <string name="n_gigabytes">%1$d گیگابایت</string>
+    <string name="msg_cleaned_up">برای باز شدن جا، %1$d فیلم قدیمی از گوشی حذف شد</string>
+    <!-- Clips -->
+    <string name="trim">برش فیلم</string>
+    <string name="clips">برش‌ها</string>
+    <string name="start_here">شروع از اینجا</string>
+    <string name="end_here">پایان در اینجا</string>
+    <string name="write_on_picture">نوشتن روی تصویر</string>
+    <string name="write_time">تاریخ و ساعت</string>
+    <string name="write_speed">سرعت</string>
+    <string name="write_position">موقعیت (مختصات GPS)</string>
+    <string name="write_nothing_known">زمان ضبط و GPS این فیلم مشخص نیست، پس چیزی برای نوشتن روی تصویر وجود ندارد.</string>
+    <string name="clip_lossless">بدون نوشته، برش سریع و بدون افت کیفیت است، ولی ممکن است تا چند ثانیه زودتر شروع شود.</string>
+    <string name="clip_reencoded">برای نوشتن روی تصویر، فیلم دوباره ساخته می‌شود؛ کمی بیشتر طول می‌کشد و شروع آن دقیق است.</string>
+    <string name="clip_working">در حال ساخت برش… از این صفحه خارج نشوید.</string>
+    <string name="msg_clip_saved">برش در گالری برنامه ذخیره شد</string>
+    <string name="msg_clip_no_sound">برش ذخیره شد، ولی گوشی نتوانست صدای این فیلم را بخواند</string>
+    <string name="err_clip">ساخت برش ممکن نشد</string>
+    <!-- Trips -->
+    <string name="trips">گزارش سفر</string>
+    <string name="distance">مسافت</string>
+    <string name="driving_time">زمان رانندگی</string>
+    <string name="average_speed">میانگین</string>
+    <string name="top_speed">بیشترین</string>
+    <string name="reading_gps">در حال خواندن GPS فیلم‌های این روز…</string>
+    <string name="no_trips">در فیلم‌های این روز مسیری با GPS پیدا نشد.</string>
+    <string name="trip_n">سفر %1$d</string>
 </resources>

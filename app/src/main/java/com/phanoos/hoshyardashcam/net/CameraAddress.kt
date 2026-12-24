@@ -61,7 +61,7 @@ object CameraAddress {
 
 /** Finds which addresses answer at all, much faster than waiting for HTTP timeouts one by one. */
 object PortScan {
-    private const val PARALLEL = 128
+    private const val PARALLEL = 200
     private val io: CoroutineDispatcher = Dispatchers.IO.limitedParallelism(PARALLEL)
 
     private fun isOpen(host: String, port: Int, timeoutMs: Int): Boolean =

@@ -74,6 +74,7 @@ import com.phanoos.hoshyardashcam.cam.Category
 import com.phanoos.hoshyardashcam.cam.Feature
 import com.phanoos.hoshyardashcam.data.DlItem
 import com.phanoos.hoshyardashcam.data.DlStatus
+import com.phanoos.hoshyardashcam.data.sameSize
 
 @Composable
 fun categoryLabel(c: Category?): String = stringResource(
@@ -196,7 +197,7 @@ fun FilesScreen(vm: AppViewModel) {
 }
 
 private fun openRemote(vm: AppViewModel, f: CamFile) {
-    val local = vm.media.targetFor(f.category, f.name).takeIf { it.exists() && (f.size <= 0 || it.length() == f.size) }
+    val local = vm.media.targetFor(f.category, f.name).takeIf { it.exists() && sameSize(it.length(), f.size) }
     val uri = local?.let { android.net.Uri.fromFile(it).toString() } ?: f.url
     if (f.isPhoto) vm.open(Overlay.Photo(uri, f.name, local)) else vm.open(Overlay.Player(uri, f.name, local))
 }
@@ -332,7 +333,7 @@ fun DownloadsScreen(vm: AppViewModel) {
                         Text(ltr(d.file.name), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         val status = when (d.status) {
                             DlStatus.QUEUED -> stringResource(R.string.dl_queued)
-                            DlStatus.RUNNING -> if (d.waiting) stringResource(R.string.dl_waiting) else "${fmtSize(d.done)} / ${fmtSize(d.total)} · ${fmtSize(d.bytesPerSec)}/s"
+                            DlStatus.RUNNING -> if (d.waiting) stringResource(R.string.dl_waiting) else ltr("${fmtSize(d.done)} / ${fmtSize(d.total)} · ${fmtSize(d.bytesPerSec)}/s")
                             DlStatus.DONE -> stringResource(R.string.downloaded)
                             DlStatus.FAILED -> stringResource(R.string.dl_failed) + (d.error?.let { ": $it" } ?: "")
                             DlStatus.CANCELED -> stringResource(R.string.dl_canceled)
