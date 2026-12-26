@@ -4,7 +4,10 @@ enum class Category { NORMAL, EVENT, PARKING, PHOTO }
 
 enum class LiveType { RTSP, MJPEG, HTTP }
 
-data class LiveSource(val url: String, val type: LiveType)
+data class LiveSource(val url: String, val type: LiveType) {
+    /** HiSilicon cameras, the ones with such addresses, describe their streams so badly that the player refuses them. */
+    val isBadlyDescribed get() = type == LiveType.RTSP && "/livestream/" in url
+}
 
 /** A file stored on the dashcam's SD card. */
 data class CamFile(

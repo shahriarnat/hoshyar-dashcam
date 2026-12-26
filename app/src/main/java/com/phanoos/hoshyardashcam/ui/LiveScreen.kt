@@ -61,6 +61,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -80,10 +81,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.phanoos.hoshyardashcam.AppViewModel
+import com.phanoos.hoshyardashcam.BuildConfig
 import com.phanoos.hoshyardashcam.Conn
 import com.phanoos.hoshyardashcam.Overlay
 import com.phanoos.hoshyardashcam.R
 import com.phanoos.hoshyardashcam.cam.Feature
+import com.phanoos.hoshyardashcam.cam.LiveSource
 import com.phanoos.hoshyardashcam.cam.LiveType
 import com.phanoos.hoshyardashcam.net.hostOnly
 import kotlinx.coroutines.delay
@@ -215,11 +218,38 @@ private fun ConnectedLive(vm: AppViewModel, conn: Conn.Connected, fullscreen: Bo
     val profile by vm.activeProfile.collectAsStateWithLifecycle()
     val sd by vm.sdInfo.collectAsStateWithLifecycle()
 
+    /** Why the sources tried so far show nothing, by their place in the list. */
+    val failures = remember(sources) { mutableStateMapOf<Int, String>() }
+    /** The source has shown something, so it is worth starting again when it breaks off. */
+    var played by remember(sources) { mutableStateOf(false) }
+    fun show(i: Int) {
+        failures.clear()
+        played = false
+        srcIdx = i
+        localEpoch++
+    }
+
+    // A reload begins with the first source again, unless one has been found that works.
+    remember(epoch) {
+        if (failures.isNotEmpty()) {
+            failures.clear()
+            srcIdx = 0
+        }
+    }
+
     // Automatically fall through the candidate stream URLs until one plays.
-    LaunchedEffect(liveState) {
-        val st = liveState
-        if (st is LiveState.Error) vm.addLog("Live failed (${sources.getOrNull(srcIdx)?.url?.let(::shortUrl)}): ${st.message}")
-        if (st is LiveState.Error && srcIdx < sources.lastIndex) {
+    val error = liveState as? LiveState.Error
+    LaunchedEffect(error) {
+        if (error == null) return@LaunchedEffect
+        vm.addLog("Live failed (${sources.getOrNull(srcIdx)?.url?.let(::shortUrl)}): ${error.message}")
+        if (played) {
+            delay(1000)
+            played = false
+            localEpoch++
+            return@LaunchedEffect
+        }
+        failures[srcIdx] = error.message
+        if (srcIdx < sources.lastIndex) {
             delay(400)
             srcIdx++
         }
@@ -232,7 +262,15 @@ private fun ConnectedLive(vm: AppViewModel, conn: Conn.Connected, fullscreen: Bo
                 LiveStreamView(
                     source = src, epoch = epoch * 1000 + localEpoch,
                     forceTcp = vm.rtspTcp, lowLatency = vm.prefs.lowLatency, muted = muted,
-                    grabber = grabber, onState = { liveState = it }, modifier = Modifier.fillMaxSize(),
+                    grabber = grabber, modifier = Modifier.fillMaxSize(),
+                    onState = { st ->
+                        // Noted here, because the composition can miss it: at the start this changes several times within a frame.
+                        if (st == LiveState.Playing) {
+                            played = true
+                            failures.clear()
+                        }
+                        liveState = st
+                    },
                     // The camera login only goes to the camera itself, not to a custom stream elsewhere.
                     login = vm.camLogin?.takeIf { vm.cam?.host?.let(::hostOnly) == hostOnly(src.url) },
                     night = night,
@@ -242,10 +280,18 @@ private fun ConnectedLive(vm: AppViewModel, conn: Conn.Connected, fullscreen: Bo
             }
             when (val st = liveState) {
                 LiveState.Loading -> CircularProgressIndicator(color = Amber)
-                is LiveState.Error -> if (srcIdx >= sources.lastIndex) Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(16.dp)) {
-                    Text(stringResource(R.string.live_failed), color = Color.White, textAlign = TextAlign.Center)
-                    Text(st.message, color = Color.White.copy(alpha = .6f), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
-                    TextButton(onClick = { srcIdx = 0; localEpoch++ }) { Text(stringResource(R.string.retry), color = Amber) }
+                is LiveState.Error -> if (srcIdx < sources.lastIndex || played) CircularProgressIndicator(color = Amber) else Column(
+                    // Dark, because the last picture of a stream that broke off is still behind it.
+                    Modifier.fillMaxSize().background(Color.Black.copy(alpha = .75f)).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    // With the version: a screenshot of this is what gets reported.
+                    Text("${stringResource(R.string.live_failed)} (${ltr("v" + BuildConfig.VERSION_NAME)})", color = Color.White, textAlign = TextAlign.Center)
+                    Text(
+                        reasons(sources, failures.ifEmpty { mapOf(srcIdx to st.message) }),
+                        color = Color.White.copy(alpha = .6f), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center,
+                    )
+                    TextButton(onClick = { show(0) }) { Text(stringResource(R.string.retry), color = Amber) }
                 }
                 else -> {}
             }
@@ -299,7 +345,7 @@ private fun ConnectedLive(vm: AppViewModel, conn: Conn.Connected, fullscreen: Bo
                     sources.forEachIndexed { i, s ->
                         FilterChip(
                             selected = i == srcIdx,
-                            onClick = { srcIdx = i; localEpoch++ },
+                            onClick = { show(i) },
                             label = {
                                 Text(
                                     (if (s.type == LiveType.MJPEG) "MJPEG " else "") + shortUrl(s.url), maxLines = 1,
@@ -319,6 +365,11 @@ private fun ConnectedLive(vm: AppViewModel, conn: Conn.Connected, fullscreen: Bo
         }
     }
 }
+
+/** Every reason once, behind the streams it is about. */
+private fun reasons(sources: List<LiveSource>, failures: Map<Int, String>): String =
+    failures.entries.sortedBy { it.key }.groupBy({ it.value }, { e -> sources.getOrNull(e.key)?.url?.let(::shortUrl).orEmpty().let { it.substringAfter('/', it) } })
+        .map { (why, where) -> ltr(where.joinToString(", ") + ": " + why) }.joinToString("\n")
 
 /** Addresses of the bridge inside the app say nothing but the name of the stream. */
 private fun shortUrl(url: String) = if (url.startsWith("http://127.0.0.1:")) url.substringAfterLast('/') else url.substringAfter("://")

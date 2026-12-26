@@ -571,23 +571,44 @@ internal fun h264Of(mp4: ByteArray): List<ByteArray> {
     return emptyList()
 }
 
-/** Pictures of a raw H.265 stream; every one is a single piece, with the descriptions before it. */
-internal fun hevcOf(raw: ByteArray): List<ByteArray> {
+/** Pictures of a raw stream; every one is a single piece, with the descriptions before it. */
+internal fun picturesOf(raw: ByteArray, hevc: Boolean): List<ByteArray> {
     val starts = (0..raw.size - 5).filter { i -> raw[i].toInt() == 0 && raw[i + 1].toInt() == 0 && raw[i + 2].toInt() == 0 && raw[i + 3].toInt() == 1 }
     val out = ArrayList<ByteArray>()
     val picture = ByteArrayOutputStream()
     starts.forEachIndexed { n, s ->
         picture.write(raw.copyOfRange(s, starts.getOrNull(n + 1) ?: raw.size))
-        if (raw[s + 4].toInt() shr 1 and 0x3F < 32) { out += picture.toByteArray(); picture.reset() }
+        val head = raw[s + 4].toInt()
+        if (if (hevc) head shr 1 and 0x3F < 32 else head and 0x1F in 1..5) { out += picture.toByteArray(); picture.reset() }
     }
     return out
+}
+
+/** A piece of a picture as the contents of RTP packets; without [ends], the last part is not marked as such. */
+internal fun rtpParts(u: ByteArray, hevc: Boolean, size: Int = 1400, ends: Boolean = true): List<ByteArray> {
+    if (u.size <= size) return listOf(u)
+    val head = if (hevc) 2 else 1
+    return (head until u.size step size).map { from ->
+        val to = minOf(from + size, u.size)
+        val mark = (if (from == head) 0x80 else 0) or (if (to == u.size && ends) 0x40 else 0)
+        val first = u[0].toInt()
+        (if (hevc) byteArrayOf((first and 0x81 or (49 shl 1)).toByte(), u[1], (mark or (first shr 1 and 0x3F)).toByte())
+        else byteArrayOf((first and 0x60 or 28).toByte(), (mark or (first and 0x1F)).toByte())) + u.copyOfRange(from, to)
+    }
 }
 
 /**
  * HiSilicon: CGI on port 80 and live pictures over RTSP. The description is word for word that of a real GK7201: an empty
  * name ("s="), H.264 with the parameters of H.265, and without those a decoder needs (unless it is [complete]).
+ * An [odd] one does everything in RTSP that is unusual, but no problem for ffmpeg; one with a [login] also renews its
+ * question for it. A [leaky] one leaves out the end of a packet now and then, as when its network is too slow for it. The
+ * stream "none" does not exist.
  */
-internal class FakeHisi(ip: String, files: List<FakeFile>, private val pictures: List<ByteArray>, private val hevc: Boolean = false, private val onlyUdp: Boolean = false, private val complete: Boolean = false) : FakeCamera(ip, files) {
+internal class FakeHisi(
+    private val ip: String, files: List<FakeFile>, private val pictures: List<ByteArray>, private val hevc: Boolean = false,
+    private val onlyUdp: Boolean = false, private val complete: Boolean = false, private val odd: Boolean = false, private val login: Boolean = false,
+    private val leaky: Boolean = false, private val hangsUpAfter: Int = Int.MAX_VALUE, private val beginsWith: Int = 0,
+) : FakeCamera(ip, files) {
     /** Type to its possible values; without any, the camera refuses to list them. */
     private val choices = mapOf(
         "MEDIAMODE" to "2304X1296P25,1920X1080P30", "Rec_Split_Time" to "1MIN,2MIN,3MIN", "WDR" to "", "OSD" to "0,1",
@@ -630,18 +651,32 @@ internal class FakeHisi(ip: String, files: List<FakeFile>, private val pictures:
         return starts.mapIndexed { n, s -> picture.copyOfRange(s + 4, starts.getOrNull(n + 1) ?: picture.size) }
     }
 
+    /** Whether the log tells the connections apart. */
+    var numbered = false
+    private val connections = java.util.concurrent.atomic.AtomicInteger()
+
     private fun rtsp(c: Socket) {
+        val prefix = if (numbered) "${System.currentTimeMillis() % 1_000_000} #${connections.incrementAndGet()} " else ""
         val out = c.getOutputStream()
         var udpPort = 0
+        var nonce = "first"
+        fun refuse(seq: String, why: String) = synchronized(out) { out.write("RTSP/1.0 $why\r\n$seq\r\n\r\n".toByteArray()) }
         while (true) {
             val lines = generateSequence { readLine(c) }.takeWhile { it.isNotEmpty() }.toList()
             if (lines.isEmpty()) return
-            log += lines.first()
+            log += prefix + lines.first()
             val seq = lines.first { it.startsWith("CSeq", true) }
+            val (method, target) = lines.first().split(' ')
+            if (target.endsWith("/none")) { refuse(seq, "404 Not Found"); continue }
+            if (login && lines.none { it.startsWith("Authorization") && "nonce=\"$nonce\"" in it }) {
+                refuse(seq, "401 Unauthorized\r\nWWW-Authenticate: Basic realm=\"x\"\r\nWWW-Authenticate: Digest realm=\"x\", nonce=\"$nonce\"")
+                continue
+            }
             var body = ""
-            val more = when (lines.first().substringBefore(' ')) {
-                "OPTIONS" -> "Public: OPTIONS, DESCRIBE, SETUP, PLAY, TEARDOWN\r\n"
+            val more = when (method) {
+                "OPTIONS" -> "Public: OPTIONS, DESCRIBE, SETUP, PLAY, TEARDOWN${if (odd) ", GET_PARAMETER" else ""}\r\n"
                 "DESCRIBE" -> {
+                    nonce = "second"
                     body = "v=0\r\no=StreamingServer 3433055887 1798159859850533 IN IP4 192.168.0.1\r\ns=\r\ne=NONE\r\nc=IN IP4 192.168.0.1\r\nt=0 0\r\n" +
                         "m=video 0 RTP/AVP 96\r\nb=AS:70\r\na=control:trackID=1\r\na=rtpmap:96 H264/90000\r\n" +
                         "a=fmtp:96 profile-space=0;profile-id=1;tier-flag=0;level-id=60;interop-constraints=B00000000000\r\n" +
@@ -650,46 +685,53 @@ internal class FakeHisi(ip: String, files: List<FakeFile>, private val pictures:
                         val sets = units(pictures.first()).take(2).joinToString(",") { java.util.Base64.getEncoder().encodeToString(it) }
                         body = body.replace(Regex("profile-space=[^\r]*"), "packetization-mode=1;sprop-parameter-sets=$sets")
                     }
-                    "Content-Type: application/sdp\r\nContent-Length: ${body.length}\r\n"
+                    (if (odd) "Content-Base: rtsp://$ip:554/livestream/base/\r\n" else "") + "Content-Type: application/sdp\r\nContent-Length: ${body.length}\r\n"
                 }
                 "SETUP" -> {
                     val wanted = lines.first { it.startsWith("Transport", true) }
+                    if (onlyUdp && "client_port" !in wanted) { refuse(seq, "461 Unsupported Transport"); continue }
+                    if (odd && target.endsWith("metadata")) { refuse(seq, "404 Not Found"); continue }
                     udpPort = Regex("client_port=(\\d+)").find(wanted)?.groupValues?.get(1)?.toInt() ?: 0
-                    if (onlyUdp && udpPort == 0) {
-                        synchronized(out) { out.write("RTSP/1.0 461 Unsupported Transport\r\n$seq\r\n\r\n".toByteArray()) }
-                        continue
-                    }
-                    (if (udpPort > 0) "Transport: RTP/AVP;unicast;client_port=$udpPort-${udpPort + 1};server_port=6000-6001" else "Transport: RTP/AVP/TCP;unicast;interleaved=0-1") + "\r\nSession: 1234;timeout=60\r\n"
+                    (if (udpPort > 0) "$wanted;server_port=6000-6001" else wanted) + "\r\nSession: 1234;timeout=${if (odd) 2 else 60}\r\n"
                 }
                 else -> "Session: 1234\r\n"
             }
-            synchronized(out) { out.write("RTSP/1.0 200 OK\r\n$seq\r\n$more\r\n$body".toByteArray()) }
-            if (lines.first().startsWith("PLAY")) thread(isDaemon = true) { runCatching { play(c, out, udpPort) } }
+            val answer = "RTSP/1.0 200 OK\r\n$seq\r\n$more\r\n$body"
+            if (method == "PLAY") {
+                thread(isDaemon = true) { runCatching { play(c, out, udpPort) } }
+                if (odd) {
+                    // The video begins before the answer, and goes on between its lines.
+                    Thread.sleep(150)
+                    synchronized(out) { out.write(answer.substringBefore("Session").toByteArray()) }
+                    Thread.sleep(150)
+                    synchronized(out) { out.write(("Session" + answer.substringAfter("Session")).toByteArray()) }
+                    continue
+                }
+            }
+            synchronized(out) { out.write(answer.toByteArray()) }
         }
     }
 
     private fun play(c: Socket, out: OutputStream, udpPort: Int) {
         val udp = if (udpPort > 0) java.net.DatagramSocket() else null
         var seq = 0
-        var n = 0
+        var n = beginsWith
         while (!c.isClosed) {
+            if (n == hangsUpAfter) return c.close()
             val units = units(pictures[n % pictures.size])
             for ((i, u) in units.withIndex()) {
-                val parts = if (u.size <= 1400) listOf(u) else if (hevc) (2 until u.size step 1400).map { from ->
-                    val to = minOf(from + 1400, u.size)
-                    val mark = (if (from == 2) 0x80 else 0) or (if (to == u.size) 0x40 else 0) or (u[0].toInt() shr 1 and 0x3F)
-                    byteArrayOf((u[0].toInt() and 0x81 or (49 shl 1)).toByte(), u[1], mark.toByte()) + u.copyOfRange(from, to)
-                } else (1 until u.size step 1400).map { from ->
-                    val to = minOf(from + 1400, u.size)
-                    val mark = (if (from == 1) 0x80 else 0) or (if (to == u.size) 0x40 else 0) or (u[0].toInt() and 0x1F)
-                    byteArrayOf(((u[0].toInt() and 0x60) or 28).toByte(), mark.toByte()) + u.copyOfRange(from, to)
-                }
+                val parts = rtpParts(u, hevc)
                 for ((k, p) in parts.withIndex()) {
                     val last = i == units.lastIndex && k == parts.lastIndex
                     val head = ByteBuffer.allocate(16).put('$'.code.toByte()).put(0).putShort((12 + p.size).toShort())
                         .put(0x80.toByte()).put((96 or (if (last) 0x80 else 0)).toByte()).putShort(seq++.toShort()).putInt(n * 6000).putInt(7)
                     if (udp != null) (head.array().drop(4).toByteArray() + p).let { udp.send(java.net.DatagramPacket(it, it.size, c.inetAddress, udpPort)) }
-                    else synchronized(out) { out.write(head.array() + p) }
+                    else synchronized(out) { out.write(head.array() + if (leaky && seq % 50 == 0) p.copyOf(p.size * 3 / 4) else p) }
+                    // What belongs to others: a report (200) and ONVIF data (120), normally on channels of their own.
+                    if (udp == null && (odd || last && n % 15 == 0)) for ((channel, type) in listOf(1 to 200, 2 to 120)) {
+                        val other = ByteArray(28) { 1 }.also { it[0] = 0x80.toByte(); it[1] = type.toByte() }
+                        synchronized(out) { out.write(byteArrayOf('$'.code.toByte(), if (odd) 0 else channel.toByte(), 0, 28) + other) }
+                    }
                 }
             }
             n++
@@ -715,9 +757,14 @@ fun main(args: Array<String>) {
         "allwinner" -> FakeAllwinner(ip, files, extra?.readBytes())
         "hisi" -> FakeHisi(ip, files, h264Of(files.first { it.name.endsWith("mp4") }.content))
         "hisi-complete" -> FakeHisi(ip, files, h264Of(files.first { it.name.endsWith("mp4") }.content), complete = true)
-        "hisi-hevc" -> FakeHisi(ip, files, hevcOf(extra!!.readBytes()), hevc = true)
+        "hisi-odd" -> FakeHisi(ip, files, h264Of(files.first { it.name.endsWith("mp4") }.content), odd = true)
+        "hisi-leaky" -> FakeHisi(ip, files, h264Of(files.first { it.name.endsWith("mp4") }.content), leaky = true)
+        "hisi-dead" -> FakeHisi(ip, files, listOf(byteArrayOf(0, 0, 0, 1, 0x41, 0x9A.toByte(), 1, 1))) // never a key picture
+        "hisi-hevc" -> FakeHisi(ip, files, picturesOf(extra!!.readBytes(), hevc = true), hevc = true)
+        "hisi-raw" -> args.getOrNull(4).let { how -> FakeHisi(ip, files, picturesOf(extra!!.readBytes(), hevc = false), leaky = how == "leaky", hangsUpAfter = how?.toIntOrNull() ?: Int.MAX_VALUE, beginsWith = if (how == "late") 1 else 0) }
         else -> error("unknown kind $kind")
     }
+    if (camera is FakeHisi) camera.numbered = true
     println("$kind on $ip:${camera.port} with ${files.size} files")
     var shown = 0
     while (true) {

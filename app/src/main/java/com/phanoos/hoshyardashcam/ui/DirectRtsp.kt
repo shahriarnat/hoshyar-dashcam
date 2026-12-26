@@ -11,24 +11,26 @@ import androidx.media3.datasource.DataSpec
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
+import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 import com.phanoos.hoshyardashcam.net.RtspReader
 import com.phanoos.hoshyardashcam.net.TsWriter
 import java.io.ByteArrayOutputStream
 
-/** An RTSP stream read by [RtspReader] and handed to the player as a transport stream. No sound. */
+/** An RTSP stream read by a [RtspReader] and handed to the player as a transport stream. No sound. */
 @OptIn(UnstableApi::class)
-internal fun directSource(url: String, login: Pair<String, String>?, tcpFirst: Boolean, note: (String) -> Unit): MediaSource =
-    ProgressiveMediaSource.Factory(DataSource.Factory { DirectRtsp(url, login, tcpFirst, note) })
-        .setLoadErrorHandlingPolicy(DefaultLoadErrorHandlingPolicy(0))
+internal fun directSource(url: String, newReader: () -> RtspReader): MediaSource =
+    ProgressiveMediaSource.Factory(DataSource.Factory { DirectRtsp(url, newReader) })
+        .setLoadErrorHandlingPolicy(NoSecondTry)
         .createMediaSource(MediaItem.fromUri(url))
 
+/** The player would connect again at once, while the screen is already doing something else about the error. */
 @OptIn(UnstableApi::class)
-private class DirectRtsp(
-    private val url: String,
-    private val login: Pair<String, String>?,
-    private val tcpFirst: Boolean,
-    private val note: (String) -> Unit,
-) : BaseDataSource(true) {
+private object NoSecondTry : DefaultLoadErrorHandlingPolicy(0) {
+    override fun getRetryDelayMsFor(loadErrorInfo: LoadErrorHandlingPolicy.LoadErrorInfo) = C.TIME_UNSET
+}
+
+@OptIn(UnstableApi::class)
+private class DirectRtsp(private val url: String, private val newReader: () -> RtspReader) : BaseDataSource(true) {
     private var reader: RtspReader? = null
     private var writer: TsWriter? = null
     private val packed = ByteArrayOutputStream()
@@ -38,7 +40,7 @@ private class DirectRtsp(
 
     override fun open(dataSpec: DataSpec): Long {
         transferInitializing(dataSpec)
-        val r = RtspReader(url, login, tcpFirst, note).also { reader = it }
+        val r = newReader().also { reader = it }
         r.open()
         packed.reset()
         data = ByteArray(0)
